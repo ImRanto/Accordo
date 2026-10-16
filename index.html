@@ -4,8 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Accordo</title>
+<meta name="description" content="Accordo - Application PWA de répétitions musicales, grilles d'accords et paroles hors-ligne">
 <meta name="apple-mobile-web-app-title" content="Accordo">
 <meta name="application-name" content="Accordo">
+<meta name="theme-color" content="#0f1115">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <style>
 :root{--bg:#0f1115;--card:#1a1d24;--card2:#232732;--tx:#f1f3f7;--mu:#8b93a5;--ac:#ff8a3d;--ac2:#2a1c10;--ok:#3ecf8e;--wa:#ffcb47;--bd:#2c3140;--dg:#ff5d5d;--sh:0 2px 10px rgba(0,0,0,.25);
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
@@ -27,6 +35,8 @@ button:active{transform:scale(.96)}
 .dg{color:var(--dg)}
 .logo-badge{width:34px;height:34px;border-radius:10px;background:var(--ac);color:#1a0d00;display:grid;place-items:center;flex:none}
 .logo-badge svg{stroke:#1a0d00;stroke-width:2.4}
+.pwa-install-btn{background:var(--ac2);color:var(--ac);border:1px solid rgba(255,138,61,0.3);font-size:13px;font-weight:700;padding:6px 12px;min-height:38px;border-radius:10px;display:inline-flex;align-items:center;gap:6px;flex:none}
+.pwa-install-btn:active{background:var(--ac);color:#1a0d00}
 .srch{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:0 4px 0 12px;color:var(--mu)}
 .srch:focus-within{border-color:var(--ac);color:var(--ac)}
 .srch input{border:0;background:none;padding:12px 4px;min-width:0;flex:1;color:var(--tx);outline:none!important}
@@ -68,9 +78,10 @@ textarea{font-family:ui-monospace,Menlo,Consolas,monospace;min-height:84px;resiz
 .empty-ico{width:56px;height:56px;border-radius:16px;background:var(--card2);border:1px solid var(--bd);display:grid;place-items:center;margin:0 auto 12px;color:var(--ac)}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:grid;align-items:end;z-index:20}
 .modal>div{background:var(--bg);border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));max-width:560px;width:100%;margin:auto;display:grid;gap:10px}
-.modal textarea{min-height:160px;font-size:12px}
+.modal textarea{min-height:140px;font-size:12px}
 .toast{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));max-width:528px;margin:auto;z-index:30;background:var(--card2);border:1px solid var(--bd);border-radius:14px;padding:6px 6px 6px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
 .toast button{background:none;color:var(--ac);font-weight:700}
+.off-bar{position:fixed;top:calc(env(safe-area-inset-top,0px) + 60px);left:16px;right:16px;max-width:528px;margin:auto;z-index:40;background:var(--wa);color:#1a0d00;padding:8px 14px;border-radius:12px;font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px;box-shadow:0 4px 14px rgba(0,0,0,.35)}
 /* ===== Responsive ===== */
 :root{--w:560px;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
@@ -141,6 +152,7 @@ svg{display:inline-block;vertical-align:middle;flex:none}
 </style>
 </head>
 <body>
+<div id="offline-bar" class="off-bar" hidden>${I('alert',18)} Mode hors-ligne actif (données locales sauvegardées)</div>
 <div id="app"></div>
 <script>
 const I=(k,s=18,c='')=>{
@@ -163,10 +175,52 @@ const I=(k,s=18,c='')=>{
     chevRight:'<polyline points="9 18 15 12 9 6"/>',
     play:'<polygon points="6 3 20 12 6 21 6 3" fill="currentColor"/>',
     plus:'<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
-    phone:'<rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/>'
+    phone:'<rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/>',
+    download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+    upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>'
   };
   return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="${c}">${p[k]||''}</svg>`;
 };
+
+/* ===== Base de données IndexedDB + LocalStorage (Zéro perte) ===== */
+const IDB_NAME = 'AccordoDB';
+const IDB_VER = 1;
+const IDB_STORE = 'app_state';
+
+function openIDB(){
+  return new Promise(resolve=>{
+    if(!window.indexedDB)return resolve(null);
+    const req=indexedDB.open(IDB_NAME, IDB_VER);
+    req.onupgradeneeded=e=>{
+      const db=e.target.result;
+      if(!db.objectStoreNames.contains(IDB_STORE)){
+        db.createObjectStore(IDB_STORE);
+      }
+    };
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>resolve(null);
+  });
+}
+async function idbGet(k){
+  try{
+    const db=await openIDB();
+    if(!db)return null;
+    return new Promise(resolve=>{
+      const tx=db.transaction(IDB_STORE,'readonly');
+      const req=tx.objectStore(IDB_STORE).get(k);
+      req.onsuccess=()=>resolve(req.result);
+      req.onerror=()=>resolve(null);
+    });
+  }catch(e){return null}
+}
+async function idbSet(k,v){
+  try{
+    const db=await openIDB();
+    if(!db)return;
+    const tx=db.transaction(IDB_STORE,'readwrite');
+    tx.objectStore(IDB_STORE).put(v,k);
+  }catch(e){}
+}
 
 const uid=()=>Math.random().toString(36).slice(2,9);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -178,15 +232,89 @@ function seed(){
   const L=[['Ianao no heriko','','RFF'],['3F'],['Ny Mino','D','Groupe Ny Mino'],['Mahay ny zavatra rehetra','C'],['Misaotra Anao izahay ry Ray','F'],['Tefeo ny foko','F'],['Fa Kristy no antony ahavelomako','F'],['Isaoranay Bessa'],['Manana Anao','E'],['Andriamanitra ô','Bb/A'],['Hery','E'],['Tadiavo Jesoa','G'],["Hatramin'ny farany",'Eb']];
   return {reps:[{id:uid(),name:'Répétition 1',songs:L.map(a=>song(...a))}]};
 }
+
 let D;
 try{D=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!D||!D.reps)D=seed();
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
+
+const save=()=>{
+  try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}
+  idbSet('state',D);
+};
+
+// Initialisation asynchrone sécurisée depuis IndexedDB
+(async function initStorage(){
+  const dbData=await idbGet('state');
+  if(dbData&&dbData.reps&&dbData.reps.length>0){
+    if(!D||!D.reps||D.reps.length===0){
+      D=dbData;
+      save();
+      render();
+    }
+  }else if(D&&D.reps){
+    idbSet('state',D);
+  }
+})();
+
 let V={v:'reps',r:null,s:null,q:'',m:false};
 const rep=()=>D.reps.find(r=>r.id===V.r);
 const sg=()=>rep().songs.find(s=>s.id===V.s);
 const go=(v,r=V.r,s=V.s)=>{if(WL){WL.release().catch(()=>{});WL=null}V={v,r,s,q:'',m:false};render();scrollTo(0,0)};
 const hit=(s,q)=>nrm([s.title,s.band,s.key,...s.secs.map(x=>x.t)].join(' ')).includes(q);
+
+/* ===== PWA Install Logic ===== */
+let deferredPrompt = null;
+const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+const isIOS = /iphone|ipad|ipod/.test(navigator.userAgent.toLowerCase());
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  renderInstallBtn();
+});
+
+window.addEventListener('appinstalled', () => {
+  deferredPrompt = null;
+  renderInstallBtn();
+  toast('Application Accordo installée !');
+});
+
+function renderInstallBtn(){
+  const b = document.getElementById('pwa-btn');
+  if(!b) return;
+  if(isStandalone){
+    b.hidden = true;
+  } else {
+    b.hidden = false;
+  }
+}
+
+async function installPWA(){
+  if(deferredPrompt){
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    if(outcome === 'accepted'){
+      deferredPrompt = null;
+      renderInstallBtn();
+    }
+  } else if(isIOS) {
+    showIOSModal();
+  } else {
+    showGeneralInstallModal();
+  }
+}
+
+function showIOSModal(){
+  const m=document.createElement('div');m.className='modal';
+  m.innerHTML=`<div><b style="font-size:18px;display:flex;align-items:center;gap:8px">${I('phone',22)} Installer sur iPhone / iPad</b><div style="color:var(--mu);line-height:1.5">Pour installer l'application Accordo en plein écran :</div><ol style="margin:0;padding-left:20px;display:grid;gap:8px;line-height:1.4"><li>Appuie sur le bouton <b>Partager</b> dans Safari (l'icône avec le carré et la flèche vers le haut ⬆️).</li><li>Fais défiler vers le bas et choisis <b>Sur l'écran d'accueil</b>.</li><li>Touche <b>Ajouter</b> en haut à droite.</li></ol><button class="pri" onclick="this.closest('.modal').remove()">Compris</button></div>`;
+  document.body.appendChild(m);
+}
+
+function showGeneralInstallModal(){
+  const m=document.createElement('div');m.className='modal';
+  m.innerHTML=`<div><b style="font-size:18px;display:flex;align-items:center;gap:8px">${I('phone',22)} Installer l'application</b><div style="color:var(--mu);line-height:1.5">Accordo est une application PWA installable :</div><ol style="margin:0;padding-left:20px;display:grid;gap:8px;line-height:1.4"><li>Ouvre le menu du navigateur (les <b>3 points ⋮</b> en haut à droite).</li><li>Appuie sur <b>Installer l'application</b> ou <b>Ajouter à l'écran d'accueil</b>.</li><li>Confirme avec <b>Installer</b>.</li></ol><button class="pri" onclick="this.closest('.modal').remove()">Compris</button></div>`;
+  document.body.appendChild(m);
+}
 
 function toast(msg,fn){
   document.querySelectorAll('.toast').forEach(t=>t.remove());
@@ -229,7 +357,7 @@ function render(){
   const A=document.getElementById('app');
   document.body.classList.remove('cp-on');
   if(V.v==='reps'){
-    A.innerHTML=`<header><div class="hr"><div class="logo-badge">${I('music',18)}</div><h1>Accordo<small>Mes répétitions</small></h1><button class="ic ${V.m?'on-m':''}" onclick="manage()" title="Gérer">${V.m?I('check',18):I('settings',18)}</button><button class="ic" onclick="backup()" title="Sauvegarde">${I('save',18)}</button></div>${searchBox('Chercher une chanson ou une répétition')}</header>
+    A.innerHTML=`<header><div class="hr"><div class="logo-badge">${I('music',18)}</div><h1>Accordo<small>Mes répétitions</small></h1><button id="pwa-btn" class="pwa-install-btn" ${isStandalone?'hidden':''} onclick="installPWA()" title="Installer l'application">${I('phone',16)} <span>Installer</span></button><button class="ic ${V.m?'on-m':''}" onclick="manage()" title="Gérer">${V.m?I('check',18):I('settings',18)}</button><button class="ic" onclick="backup()" title="Sauvegarde">${I('save',18)}</button></div>${searchBox('Chercher une chanson ou une répétition')}</header>
     <main><div id="lst">${listReps()}</div></main>
     <div class="bar"><button class="pri" onclick="newRep()">${I('plus',18)} Nouvelle répétition</button></div>`;
   }else if(V.v==='songs'){
@@ -284,15 +412,48 @@ function delRep(id){
 function startRead(){const L=rep().songs;if(!L.length)return;const i=L.findIndex(s=>!s.done);V={v:'read',r:V.r,s:null,i:i<0?0:i,q:'',m:false,dx:'0px'};try{navigator.wakeLock.request('screen').then(l=>{WL=l}).catch(()=>{})}catch(e){}render();scrollTo(0,0)}
 function previewSong(){const L=rep().songs,i=L.findIndex(x=>x.id===V.s);if(i<0)return;V={v:'read',r:V.r,s:V.s,i,q:'',m:false,dx:'0px',from:'edit'};try{navigator.wakeLock.request('screen').then(l=>{WL=l}).catch(()=>{})}catch(e){}render();scrollTo(0,0)}
 function nav(d){const n=V.i+d,L=rep().songs;if(n<0||n>=L.length)return;V.i=n;V.dx=d>0?'28px':'-28px';render();scrollTo(0,0)}
+
+function exportFile(){
+  const blob=new Blob([JSON.stringify(D,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;
+  a.download=`accordo-sauvegarde-${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function importFile(e){
+  const file=e.target.files&&e.target.files[0];
+  if(!file)return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    try{
+      const obj=JSON.parse(ev.target.result);
+      if(!obj||!obj.reps)throw 0;
+      if(!confirm('Remplacer les répétitions actuelles par ce fichier ?'))return;
+      D=obj;
+      save();
+      document.querySelector('.modal')?.remove();
+      go('reps');
+      toast('Sauvegarde importée avec succès !');
+    }catch(err){
+      alert('Fichier JSON invalide pour Accordo.');
+    }
+  };
+  reader.readAsText(file);
+}
+
 function backup(){
   const m=document.createElement('div');m.className='modal';
-  m.innerHTML=`<div><b style="display:flex;align-items:center;gap:8px">${I('save',20)} Sauvegarde</b><label>Copie ce texte pour sauvegarder, ou colle une sauvegarde puis appuie sur Importer.</label><textarea id="bk">${esc(JSON.stringify(D))}</textarea><div class="row"><button id="cp">Copier</button><button class="pri" id="im">Importer</button></div><button id="cl">Fermer</button></div>`;
+  m.innerHTML=`<div><b style="display:flex;align-items:center;gap:8px">${I('save',20)} Sauvegarde & Sécurité</b><div style="color:var(--mu);font-size:13px">Vos données sont stockées en local dans IndexedDB (base de données native hors-ligne). Vous pouvez aussi exporter un fichier .json de secours.</div><div class="row"><button onclick="exportFile()">${I('download',16)} Télécharger fichier</button><button onclick="document.getElementById('file-in').click()">${I('upload',16)} Importer fichier</button><input type="file" id="file-in" accept=".json" style="display:none" onchange="importFile(event)"></div><label style="margin-top:6px">Ou copier/coller le texte brut :</label><textarea id="bk">${esc(JSON.stringify(D))}</textarea><div class="row"><button id="cp">Copier texte</button><button class="pri" id="im">Importer texte</button></div><button id="cl">Fermer</button></div>`;
   document.body.appendChild(m);
   const t=m.querySelector('#bk');
   m.querySelector('#cl').onclick=()=>m.remove();
-  m.querySelector('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(t.value);alert('Copié ✓')}catch(e){t.select();alert('Sélectionné : copie-le manuellement.')}};
-  m.querySelector('#im').onclick=()=>{try{const o=JSON.parse(t.value);if(!o.reps)throw 0;if(!confirm('Remplacer toutes les données actuelles ?'))return;D=o;save();m.remove();go('reps')}catch(e){alert('Sauvegarde invalide.')}};
+  m.querySelector('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(t.value);alert('Copié dans le presse-papier ✓')}catch(e){t.select();alert('Sélectionné : copie-le manuellement.')}};
+  m.querySelector('#im').onclick=()=>{try{const o=JSON.parse(t.value);if(!o.reps)throw 0;if(!confirm('Remplacer toutes les données actuelles ?'))return;D=o;save();m.remove();go('reps');toast('Données importées avec succès !')}catch(e){alert('Format JSON invalide.')}};
 }
+
 /* ===== Suggestions d'accords ===== */
 const $=s=>document.querySelector(s);
 const SH=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'],FL=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
@@ -300,7 +461,7 @@ const FM=['F','Bb','Eb','Ab','Db','Gb'],FN=['D','G','C','F','Bb','Eb'];
 let TA=null,KF=false;
 const pcOf=n=>{const m=/^([A-G])([#b]?)/.exec(n);return (SH.indexOf(m[1])+(m[2]==='#'?1:m[2]==='b'?-1:0)+12)%12};
 function parseKey(k){
-  const m=/^\s*([A-Ga-g])([#b♯♭]?)(m(?!aj)|min|-)?(?:maj|M)?\s*$/.exec(String(k||'').split('/')[0]);
+  const m=/^\s*([A-Ga-g])([#b]?)(m(?!aj)|min|-)?(?:maj|M)?\s*$/.exec(String(k||'').split('/')[0]);
   if(!m)return null;
   const a=m[2]==='♯'?'#':m[2]==='♭'?'b':m[2],root=m[1].toUpperCase()+a,minor=!!m[3];
   return {root,minor,flat:a==='b'||(a!=='#'&&(minor?FN:FM).includes(root)),pc:pcOf(root)};
@@ -386,6 +547,7 @@ function addSep(){
   const ins=/\s$/.test(b)?'- ':' - ';
   setTA(ta,b+ins+v.slice(ta.selectionEnd),p+ins.length);
 }
+
 document.addEventListener('focusin',e=>{
   const t=e.target;
   if(t.matches&&t.matches('textarea[data-sec]')){
@@ -402,19 +564,27 @@ document.addEventListener('focusout',()=>setTimeout(()=>{
 document.addEventListener('selectionchange',()=>{if(TA&&document.activeElement===TA)refreshInv()});
 document.addEventListener('input',e=>{if(e.target===TA)refreshInv()});
 if(window.visualViewport){visualViewport.addEventListener('resize',posPanel);visualViewport.addEventListener('scroll',posPanel)}
+
+/* Service Worker Registration */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(err => {
+      console.warn('Service Worker non actif:', err);
+    });
+  });
+}
+
+/* Offline state listener */
+window.addEventListener('online', () => {
+  const bar = document.getElementById('offline-bar');
+  if(bar) bar.hidden = true;
+});
+window.addEventListener('offline', () => {
+  const bar = document.getElementById('offline-bar');
+  if(bar) bar.hidden = false;
+});
+
 render();
-(function(){
-  let hide=false;try{hide=localStorage.getItem('accordo-install-hide')==='1'}catch(e){}
-  const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
-  if(hide||standalone||!/Android/i.test(navigator.userAgent))return;
-  setTimeout(()=>{
-    const m=document.createElement('div');m.className='modal';
-    m.innerHTML=`<div><b style="font-size:18px;display:flex;align-items:center;gap:8px">${I('phone',20)} Installer Accordo</b><div style="color:var(--mu)">Pour l'avoir sur ton écran d'accueil comme une application :</div><ol style="margin:0;padding-left:20px;display:grid;gap:6px"><li>Appuie sur le menu <b>⋮</b> de Chrome (en haut à droite)</li><li>Choisis <b>Installer l'application</b> ou <b>Ajouter à l'écran d'accueil</b></li><li>Confirme avec <b>Ajouter</b></li></ol><div class="row"><button id="l">Plus tard</button><button class="pri" id="n">Compris</button></div></div>`;
-    document.body.appendChild(m);
-    m.querySelector('#l').onclick=()=>m.remove();
-    m.querySelector('#n').onclick=()=>{try{localStorage.setItem('accordo-install-hide','1')}catch(e){}m.remove()};
-  },1500);
-})();
 </script>
 </body>
 </html>
