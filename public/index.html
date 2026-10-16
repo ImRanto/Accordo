@@ -128,6 +128,20 @@ body:has(:is(input,textarea):focus) .bar{display:none}
   body{border-inline:1px solid var(--bd)}
 }
 
+/* ===== Impression & Export PDF ===== */
+@media print {
+  body{max-width:100%!important;background:#fff!important;color:#000!important;padding:0!important}
+  header, .bar, .read-toolbar, .nxt, #offline-bar{display:none!important}
+  .read{padding:0!important;animation:none!important}
+  .read h2{font-size:26px!important;color:#000!important}
+  .meta span{color:#333!important}
+  .rs{background:none!important;border:none!important;border-left:4px solid #333!important;box-shadow:none!important;page-break-inside:avoid;margin-bottom:14px!important;padding:4px 0 4px 10px!important}
+  .rs b{color:#000!important}
+  .read .rs pre{color:#222!important;font-size:18px!important;line-height:1.6!important}
+  .ch{color:#d64a00!important;font-weight:bold!important}
+  .chip{border:1px solid #999!important;color:#000!important;background:none!important}
+}
+
 /* ===== Suggestions d'accords ===== */
 .cp{position:fixed;left:0;right:0;bottom:var(--kb,0px);max-width:var(--w);margin:auto;z-index:15;background:var(--bg);border-top:1px solid var(--bd);padding:6px 0;display:grid;gap:4px;box-shadow:0 -6px 16px rgba(0,0,0,.25);grid-template-columns:minmax(0,1fr)}
 .cr{display:flex;gap:8px;overflow-x:auto;padding:2px 12px;align-items:center;scrollbar-width:none;-webkit-overflow-scrolling:touch;min-width:0;max-width:100%;overscroll-behavior-x:contain}
@@ -604,6 +618,20 @@ function backup(){
 }
 
 
+/* ===== Impression & Export PDF ===== */
+@media print {
+  body{max-width:100%!important;background:#fff!important;color:#000!important;padding:0!important}
+  header, .bar, .read-toolbar, .nxt, #offline-bar{display:none!important}
+  .read{padding:0!important;animation:none!important}
+  .read h2{font-size:26px!important;color:#000!important}
+  .meta span{color:#333!important}
+  .rs{background:none!important;border:none!important;border-left:4px solid #333!important;box-shadow:none!important;page-break-inside:avoid;margin-bottom:14px!important;padding:4px 0 4px 10px!important}
+  .rs b{color:#000!important}
+  .read .rs pre{color:#222!important;font-size:18px!important;line-height:1.6!important}
+  .ch{color:#d64a00!important;font-weight:bold!important}
+  .chip{border:1px solid #999!important;color:#000!important;background:none!important}
+}
+
 /* ===== Suggestions d'accords ===== */
 function transposeNote(n, semi, preferFlat=false){
   if(!n) return "";
@@ -782,6 +810,124 @@ function updateMetroUI(){
   }
 }
 
+/* ===== Dictionnaire & Diagrammes Guitare Interactifs ===== */
+const CHORD_DB = {
+  'C': { frets: [-1, 3, 2, 0, 1, 0], base: 1 },
+  'Cm': { frets: [-1, 3, 5, 5, 4, 3], base: 3 },
+  'C7': { frets: [-1, 3, 2, 3, 1, 0], base: 1 },
+  'Cmaj7': { frets: [-1, 3, 2, 0, 0, 0], base: 1 },
+  'Csus4': { frets: [-1, 3, 3, 0, 1, 1], base: 1 },
+  'D': { frets: [-1, -1, 0, 2, 3, 2], base: 1 },
+  'Dm': { frets: [-1, -1, 0, 2, 3, 1], base: 1 },
+  'D7': { frets: [-1, -1, 0, 2, 1, 2], base: 1 },
+  'Dmaj7': { frets: [-1, -1, 0, 2, 2, 2], base: 1 },
+  'Dsus2': { frets: [-1, -1, 0, 2, 3, 0], base: 1 },
+  'Dsus4': { frets: [-1, -1, 0, 2, 3, 3], base: 1 },
+  'E': { frets: [0, 2, 2, 1, 0, 0], base: 1 },
+  'Em': { frets: [0, 2, 2, 0, 0, 0], base: 1 },
+  'E7': { frets: [0, 2, 0, 1, 0, 0], base: 1 },
+  'Esus4': { frets: [0, 2, 2, 2, 0, 0], base: 1 },
+  'F': { frets: [1, 3, 3, 2, 1, 1], base: 1 },
+  'Fm': { frets: [1, 3, 3, 1, 1, 1], base: 1 },
+  'F#': { frets: [2, 4, 4, 3, 2, 2], base: 2 },
+  'F#m': { frets: [2, 4, 4, 2, 2, 2], base: 2 },
+  'G': { frets: [3, 2, 0, 0, 0, 3], base: 1 },
+  'Gm': { frets: [3, 5, 5, 3, 3, 3], base: 3 },
+  'G7': { frets: [3, 2, 0, 0, 0, 1], base: 1 },
+  'Gsus4': { frets: [3, 3, 0, 0, 1, 3], base: 1 },
+  'Ab': { frets: [4, 6, 6, 5, 4, 4], base: 4 },
+  'A': { frets: [-1, 0, 2, 2, 2, 0], base: 1 },
+  'Am': { frets: [-1, 0, 2, 2, 1, 0], base: 1 },
+  'A7': { frets: [-1, 0, 2, 0, 2, 0], base: 1 },
+  'Amaj7': { frets: [-1, 0, 2, 1, 2, 0], base: 1 },
+  'Asus4': { frets: [-1, 0, 2, 2, 3, 0], base: 1 },
+  'Bb': { frets: [-1, 1, 3, 3, 3, 1], base: 1 },
+  'Bbm': { frets: [-1, 1, 3, 3, 2, 1], base: 1 },
+  'B': { frets: [-1, 2, 4, 4, 4, 2], base: 2 },
+  'Bm': { frets: [-1, 2, 4, 4, 3, 2], base: 2 },
+  'B7': { frets: [-1, 2, 1, 2, 0, 2], base: 1 },
+  'Eb': { frets: [-1, 6, 5, 3, 4, 3], base: 3 },
+  'C#m': { frets: [-1, 4, 6, 6, 5, 4], base: 4 }
+};
+
+function getChordShape(chordStr){
+  const base = chordStr.split('/')[0];
+  if(CHORD_DB[base]) return CHORD_DB[base];
+  const c = parseChord(base);
+  if(!c) return null;
+  const isMin = c.q === 'm';
+  const rootPc = pcOf(c.r);
+  const aFret = (rootPc - 9 + 12) % 12;
+  if(aFret >= 1 && aFret <= 9){
+    const pattern = isMin ? [-1, aFret, aFret+2, aFret+2, aFret+1, aFret] : [-1, aFret, aFret+2, aFret+2, aFret+2, aFret];
+    return { frets: pattern, base: aFret };
+  }
+  const eFret = (rootPc - 4 + 12) % 12;
+  const ePattern = isMin ? [eFret, eFret+2, eFret+2, eFret, eFret, eFret] : [eFret, eFret+2, eFret+2, eFret+1, eFret, eFret];
+  return { frets: ePattern, base: eFret };
+}
+
+function renderFretboardSVG(chordStr, shape){
+  const baseFret = shape.base || 1;
+  const frets = shape.frets;
+  const numFrets = 4;
+  const startX = 36, stringSpacing = 24, fretSpacing = 30, startY = 46;
+  let svg = `<svg width="190" height="190" viewBox="0 0 190 190" style="margin:0 auto;display:block">`;
+  if(baseFret === 1){
+    svg += `<rect x="${startX-2}" y="${startY-4}" width="${stringSpacing*5+4}" height="5" fill="var(--tx)" rx="2"/>`;
+  } else {
+    svg += `<text x="14" y="${startY+18}" font-size="11" font-weight="700" fill="var(--ac)">fr.${baseFret}</text>`;
+  }
+  for(let f=0; f<=numFrets; f++){
+    const y = startY + f * fretSpacing;
+    svg += `<line x1="${startX}" y1="${y}" x2="${startX + stringSpacing*5}" y2="${y}" stroke="var(--bd)" stroke-width="1.8"/>`;
+  }
+  for(let s=0; s<6; s++){
+    const x = startX + s * stringSpacing;
+    const w = s < 2 ? 2.2 : (s < 4 ? 1.6 : 1.2);
+    svg += `<line x1="${x}" y1="${startY}" x2="${x}" y2="${startY + numFrets * fretSpacing}" stroke="var(--mu)" stroke-width="${w}"/>`;
+  }
+  frets.forEach((fVal, sIdx)=>{
+    const x = startX + sIdx * stringSpacing;
+    if(fVal === -1){
+      svg += `<text x="${x}" y="${startY-10}" font-size="13" font-weight="800" text-anchor="middle" fill="var(--dg)">✕</text>`;
+    } else if(fVal === 0){
+      svg += `<circle cx="${x}" cy="${startY-14}" r="4.5" stroke="var(--ok)" stroke-width="2" fill="none"/>`;
+    } else {
+      const relFret = fVal - (baseFret - 1);
+      if(relFret >= 1 && relFret <= numFrets){
+        const y = startY + (relFret - 0.5) * fretSpacing;
+        svg += `<circle cx="${x}" cy="${y}" r="8" fill="var(--ac)"/>`;
+      }
+    }
+  });
+  svg += `</svg>`;
+  return svg;
+}
+
+function showChordDiagram(chordStr){
+  const shape = getChordShape(chordStr);
+  const m = document.createElement('div');
+  m.className = 'modal dlg-modal';
+  m.innerHTML = `<div>
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div>
+        <b style="font-size:22px;color:var(--ac)">${esc(chordStr)}</b>
+        <span style="color:var(--mu);font-size:13px;margin-left:8px">Position Guitare</span>
+      </div>
+      <button class="ic" onclick="this.closest('.modal').remove()">${I('x', 18)}</button>
+    </div>
+    <div style="background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:16px 8px;display:flex;flex-direction:column;align-items:center">
+      ${shape ? renderFretboardSVG(chordStr, shape) : '<div style="color:var(--mu);padding:20px">Position personnalisée</div>'}
+      <div style="display:flex;justify-content:space-between;width:150px;margin-top:6px;font-size:11px;font-weight:700;color:var(--mu)">
+        <span>E</span><span>A</span><span>D</span><span>G</span><span>B</span><span>e</span>
+      </div>
+    </div>
+    <button class="pri" onclick="this.closest('.modal').remove()">Fermer</button>
+  </div>`;
+  document.body.appendChild(m);
+}
+
 const $=s=>document.querySelector(s);
 const SH=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'],FL=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
 const FM=['F','Bb','Eb','Ab','Db','Gb'],FN=['D','G','C','F','Bb','Eb'];
@@ -858,7 +1004,7 @@ function chordsHTML(t, semi=0){
     if(w==='-'||w==='–')return '<span class="sp">–</span>';
     if(parseChord(w)){
       const ch = semi ? transposeChordStr(w, semi, preferFlat) : w;
-      return `<span class="ch">${esc(ch)}</span>`;
+      return `<span class="ch" onclick="showChordDiagram('${esc(ch)}')" title="Voir le diagramme d'accord">${esc(ch)}</span>`;
     }
     return esc(w);
   }).join('')).join('\n');
