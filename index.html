@@ -128,6 +128,21 @@ body.cp-on{padding-bottom:300px}
 .cr{min-width:0;max-width:100%;overscroll-behavior-x:contain}
 .cw .cr{flex:1;min-width:0;padding:2px 0}
 .sep{flex:none;min-width:52px;min-height:38px;padding:6px 14px;border-radius:10px;font-size:22px;font-weight:700;line-height:1;background:var(--card2);color:var(--tx)}
+/* ===== Mode lecture ===== */
+.read{padding:16px 16px 0;animation:rin .22s ease both}
+@keyframes rin{from{opacity:0;transform:translateX(var(--dx,0))}to{opacity:1;transform:none}}
+.chip.big{font-size:16px;padding:4px 14px}
+.rs{background:var(--card);border:1px solid var(--bd);border-left:5px solid var(--c);border-radius:16px;padding:12px 16px 14px;margin-bottom:14px;box-shadow:var(--sh)}
+.rs b{color:var(--c);text-transform:uppercase;font-size:13px;letter-spacing:.08em}
+.read .rs pre{font:600 var(--fs,22px)/1.7 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;margin:6px 0 0}
+.ch{color:var(--c);font-weight:800}
+.sp{color:var(--mu);font-weight:400}
+.nxt{display:flex;align-items:center;gap:10px;background:var(--card2);border-radius:14px;padding:12px 14px;margin:6px 0 10px}
+.nxt span:first-child{color:var(--mu);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.nxt b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rb .ic2{flex:0 0 56px;font-size:22px}
+.rb button.dn{background:var(--ok);color:#06240f;font-weight:700}
+.rb button:disabled{opacity:.35}
 </style>
 </head>
 <body>
@@ -150,7 +165,7 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
 let V={v:'reps',r:null,s:null,q:'',m:false};
 const rep=()=>D.reps.find(r=>r.id===V.r);
 const sg=()=>rep().songs.find(s=>s.id===V.s);
-const go=(v,r=V.r,s=V.s)=>{V={v,r,s,q:'',m:false};render();scrollTo(0,0)};
+const go=(v,r=V.r,s=V.s)=>{if(WL){WL.release().catch(()=>{});WL=null}V={v,r,s,q:'',m:false};render();scrollTo(0,0)};
 const hit=(s,q)=>nrm([s.title,s.band,s.key,...s.secs.map(x=>x.t)].join(' ')).includes(q);
 
 function toast(msg,fn){
@@ -217,10 +232,7 @@ function render(){
   }else if(V.v==='read'){
     const L=rep().songs,s=L[V.i];
     if(!s){go('songs');return}
-    A.innerHTML=`<header><div class="hr"><button class="ic" onclick="go('songs')">✕</button><h1>${V.i+1} / ${L.length}</h1></div></header>
-    <div class="read"><h2>${esc(s.title)}</h2><div class="meta">${s.key?`<span class="chip">Clé ${esc(s.key)}</span>`:''}${s.capo?`<span class="chip">Capo ${esc(s.capo)}</span>`:''}<span>${esc(s.band)}</span></div>
-    ${s.secs.map(x=>`<div class="s"><b>${esc(x.n)}</b><pre>${esc(x.t)||'—'}</pre></div>`).join('')}</div>
-    <div class="bar"><button onclick="nav(-1)">‹ Précédente</button><button class="pri" onclick="nav(1)">Suivante ›</button></div>`;
+    A.innerHTML=readHTML(L,s);
     let x0=null;
     document.body.ontouchstart=e=>{x0=e.touches[0].clientX};
     document.body.ontouchend=e=>{if(x0===null)return;const d=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(d)>70)nav(d<0?1:-1)};
@@ -249,8 +261,8 @@ function delRep(id){
   const i=D.reps.findIndex(r=>r.id===id),r=D.reps.splice(i,1)[0];save();render();
   toast(`« ${r.name} » supprimée`,()=>{D.reps.splice(i,0,r);save();render()});
 }
-function startRead(){const L=rep().songs;if(!L.length)return;const i=L.findIndex(s=>!s.done);V={v:'read',r:V.r,s:null,i:i<0?0:i,q:'',m:false};render();scrollTo(0,0)}
-function nav(d){const n=V.i+d,L=rep().songs;if(n<0||n>=L.length)return;V.i=n;render();scrollTo(0,0)}
+function startRead(){const L=rep().songs;if(!L.length)return;const i=L.findIndex(s=>!s.done);V={v:'read',r:V.r,s:null,i:i<0?0:i,q:'',m:false,dx:'0px'};try{navigator.wakeLock.request('screen').then(l=>{WL=l}).catch(()=>{})}catch(e){}render();scrollTo(0,0)}
+function nav(d){const n=V.i+d,L=rep().songs;if(n<0||n>=L.length)return;V.i=n;V.dx=d>0?'28px':'-28px';render();scrollTo(0,0)}
 function backup(){
   const m=document.createElement('div');m.className='modal';
   m.innerHTML=`<div><b>💾 Sauvegarde</b><label>Copie ce texte pour sauvegarder, ou colle une sauvegarde puis appuie sur Importer.</label><textarea id="bk">${esc(JSON.stringify(D))}</textarea><div class="row"><button id="cp">Copier</button><button class="pri" id="im">Importer</button></div><button id="cl">Fermer</button></div>`;
@@ -323,6 +335,28 @@ function addNl(){
   const ta=TA;if(!ta||!ta.isConnected)return;
   const p=ta.selectionStart,v=ta.value;setTA(ta,v.slice(0,p)+'\n'+v.slice(ta.selectionEnd),p+1);
 }
+/* ===== Mode lecture ===== */
+let WL=null,FS=22;
+try{FS=+localStorage.getItem('accordo-fs')||22}catch(e){}
+const PAL=['var(--ac)','var(--ok)','var(--wa)','#6ea8ff','#c78bff'];
+function chordsHTML(t){
+  return t.split('\n').map(l=>l.split(/(\s+)/).map(w=>{
+    if(!w.trim())return w;
+    if(w==='-'||w==='–')return '<span class="sp">–</span>';
+    return parseChord(w)?`<span class="ch">${esc(w)}</span>`:esc(w);
+  }).join('')).join('\n');
+}
+function readHTML(L,s){
+  document.documentElement.style.setProperty('--fs',FS+'px');
+  const n=L.length,nx=L[V.i+1],secs=s.secs.filter(x=>x.t.trim());
+  return `<header><div class="hr"><button class="ic" onclick="go('songs')" title="Fermer">✕</button><h1>${V.i+1} / ${n}<small>${esc(s.title)}</small></h1><button class="ic" onclick="fz(-2)">A−</button><button class="ic" onclick="fz(2)">A+</button><button class="ic" onclick="go('edit',V.r,'${s.id}')" title="Modifier">✎</button></div><div class="pg"><i style="width:${(V.i+1)/n*100}%"></i></div></header>
+  <div class="read" style="--dx:${V.dx||'0px'}"><h2>${esc(s.title)}</h2><div class="meta">${s.key?`<span class="chip big">Clé ${esc(s.key)}</span>`:''}${s.capo?`<span class="chip big">Capo ${esc(s.capo)}</span>`:''}${s.band?`<span>${esc(s.band)}</span>`:''}</div>
+  ${secs.map((x,i)=>`<section class="rs" style="--c:${PAL[i%5]}"><b>${esc(x.n)}</b><pre>${chordsHTML(x.t)}</pre></section>`).join('')||`<div class="empty"><b>🎼</b>Aucun accord renseigné.<br>Touche ✎ pour compléter cette chanson.</div>`}
+  ${nx?`<div class="nxt" onclick="nav(1)"><span>Suivante</span><b>${esc(nx.title)}</b>${nx.key?`<span class="chip">${esc(nx.key)}</span>`:''}</div>`:''}</div>
+  <div class="bar rb"><button class="ic2" onclick="nav(-1)" ${V.i?'':'disabled'}>‹</button><button class="${s.done?'dn':''}" onclick="doneR()">${s.done?'✓ Fait':'Marquer fait'}</button><button class="pri" onclick="nav(1)" ${nx?'':'disabled'}>Suivante ›</button></div>`;
+}
+function fz(d){FS=Math.max(14,Math.min(44,FS+d));try{localStorage.setItem('accordo-fs',FS)}catch(e){}document.documentElement.style.setProperty('--fs',FS+'px')}
+function doneR(){const L=rep().songs,s=L[V.i];s.done=!s.done;save();if(s.done&&V.i<L.length-1){V.dx='28px';V.i++}render();scrollTo(0,0)}
 function addSep(){
   const ta=TA;if(!ta||!ta.isConnected)return;
   const p=ta.selectionStart,v=ta.value,b=v.slice(0,p);
