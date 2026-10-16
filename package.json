@@ -3,6 +3,6 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "build": "mkdir -p dist && cp -r index.html manifest.webmanifest manifest.json sw.js public/* dist/ 2>/dev/null || cp index.html dist/"
+    "build": "mkdir -p dist && cp -rf index.html manifest.webmanifest manifest.json sw.js public/* dist/ 2>/dev/null; cp -f index.html dist/index.html"
   }
 }
