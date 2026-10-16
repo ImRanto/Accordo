@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff9a52"/>
+      <stop offset="100%" stop-color="#e6691e"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="128" fill="#0f1115"/>
+  <rect x="56" y="56" width="400" height="400" rx="96" fill="url(#grad)" filter="url(#shadow)"/>
+  <!-- Musical note motif -->
+  <g fill="#0f1115" transform="translate(112, 108)">
+    <!-- Slanted Beam -->
+    <polygon points="46,60 236,18 236,54 46,96"/>
+    <!-- Left Stem -->
+    <rect x="46" y="70" width="22" height="150" rx="6"/>
+    <!-- Right Stem -->
+    <rect x="214" y="28" width="22" height="150" rx="6"/>
+    <!-- Left Note Head (rotated ellipse) -->
+    <ellipse cx="44" cy="220" rx="46" ry="34" transform="rotate(-24 44 220)"/>
+    <!-- Right Note Head (rotated ellipse) -->
+    <ellipse cx="212" cy="178" rx="46" ry="34" transform="rotate(-24 212 178)"/>
+  </g>
+</svg>
