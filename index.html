@@ -219,7 +219,7 @@ function render(){
     <div class="bar"><button onclick="addSong()">+ Chanson</button><button class="pri" onclick="startRead()">▶ Lecture</button></div>`;
   }else if(V.v==='edit'){
     const s=sg();
-    A.innerHTML=`<header><div class="hr"><button class="ic" onclick="go('songs')">‹</button><h1>Fiche chanson</h1><button class="ic dg" onclick="delSong()">🗑</button></div></header>
+    A.innerHTML=`<header><div class="hr"><button class="ic" onclick="go('songs')">‹</button><h1>Fiche chanson</h1><button class="ic" onclick="previewSong()" title="Aperçu de la chanson">👁</button><button class="ic dg" onclick="delSong()" title="Supprimer">🗑</button></div></header>
     <main>
       <div><label>Titre</label><input value="${esc(s.title)}" oninput="up('title',this.value)"></div>
       <div><label>Groupe</label><input value="${esc(s.band)}" oninput="up('band',this.value)"></div>
@@ -227,7 +227,7 @@ function render(){
       ${s.secs.map((x,i)=>`<div class="sec"><div class="h"><input value="${esc(x.n)}" oninput="upSec(${i},'n',this.value)"><button class="ic dg" onclick="delSec(${i})">✕</button></div><textarea data-sec placeholder="Accords, notes…" oninput="upSec(${i},'t',this.value)">${esc(x.t)}</textarea></div>`).join('')}
       <div class="quick">${['Instru','Couplet','Ref','Pont','Outro'].map(n=>`<button onclick="addSec('${n}')">+ ${n}</button>`).join('')}</div>
     </main>
-    <div class="bar"><button class="pri" onclick="go('songs')">Terminé</button></div>
+    <div class="bar"><button onclick="previewSong()">👁 Aperçu</button><button class="pri" onclick="go('songs')">Terminé</button></div>
     <div class="cp" id="cp" hidden onmousedown="event.preventDefault()"><div class="cw"><button class="sep" onclick="addSep()" aria-label="Séparateur">–</button><div class="cr" id="crA"></div></div><div class="cr" id="crB"><span class="lb">Variantes</span><button onclick="modChord('M')">Maj</button><button onclick="modChord('m')">m</button><button onclick="modChord('7')">7</button><button onclick="modChord('maj7')">maj7</button><button onclick="modChord('sus2')">sus2</button><button onclick="modChord('sus4')">sus4</button><button onclick="delChord()">⌫</button><button onclick="addNl()">↵</button></div><div class="cr" id="crC"></div></div>`;
   }else if(V.v==='read'){
     const L=rep().songs,s=L[V.i];
@@ -262,6 +262,7 @@ function delRep(id){
   toast(`« ${r.name} » supprimée`,()=>{D.reps.splice(i,0,r);save();render()});
 }
 function startRead(){const L=rep().songs;if(!L.length)return;const i=L.findIndex(s=>!s.done);V={v:'read',r:V.r,s:null,i:i<0?0:i,q:'',m:false,dx:'0px'};try{navigator.wakeLock.request('screen').then(l=>{WL=l}).catch(()=>{})}catch(e){}render();scrollTo(0,0)}
+function previewSong(){const L=rep().songs,i=L.findIndex(x=>x.id===V.s);if(i<0)return;V={v:'read',r:V.r,s:V.s,i,q:'',m:false,dx:'0px',from:'edit'};try{navigator.wakeLock.request('screen').then(l=>{WL=l}).catch(()=>{})}catch(e){}render();scrollTo(0,0)}
 function nav(d){const n=V.i+d,L=rep().songs;if(n<0||n>=L.length)return;V.i=n;V.dx=d>0?'28px':'-28px';render();scrollTo(0,0)}
 function backup(){
   const m=document.createElement('div');m.className='modal';
@@ -349,7 +350,8 @@ function chordsHTML(t){
 function readHTML(L,s){
   document.documentElement.style.setProperty('--fs',FS+'px');
   const n=L.length,nx=L[V.i+1],secs=s.secs.filter(x=>x.t.trim());
-  return `<header><div class="hr"><button class="ic" onclick="go('songs')" title="Fermer">✕</button><h1>${V.i+1} / ${n}<small>${esc(s.title)}</small></h1><button class="ic" onclick="fz(-2)">A−</button><button class="ic" onclick="fz(2)">A+</button><button class="ic" onclick="go('edit',V.r,'${s.id}')" title="Modifier">✎</button></div><div class="pg"><i style="width:${(V.i+1)/n*100}%"></i></div></header>
+  const bk=V.from==='edit'?`go('edit',V.r,'${s.id}')`:`go('songs')`;
+  return `<header><div class="hr"><button class="ic" onclick="${bk}" title="${V.from==='edit'?'Retour':'Fermer'}">${V.from==='edit'?'‹':'✕'}</button><h1>${V.i+1} / ${n}<small>${esc(s.title)}</small></h1><button class="ic" onclick="fz(-2)">A−</button><button class="ic" onclick="fz(2)">A+</button><button class="ic" onclick="go('edit',V.r,'${s.id}')" title="Modifier">✎</button></div><div class="pg"><i style="width:${(V.i+1)/n*100}%"></i></div></header>
   <div class="read" style="--dx:${V.dx||'0px'}"><h2>${esc(s.title)}</h2><div class="meta">${s.key?`<span class="chip big">Clé ${esc(s.key)}</span>`:''}${s.capo?`<span class="chip big">Capo ${esc(s.capo)}</span>`:''}${s.band?`<span>${esc(s.band)}</span>`:''}</div>
   ${secs.map((x,i)=>`<section class="rs" style="--c:${PAL[i%5]}"><b>${esc(x.n)}</b><pre>${chordsHTML(x.t)}</pre></section>`).join('')||`<div class="empty"><b>🎼</b>Aucun accord renseigné.<br>Touche ✎ pour compléter cette chanson.</div>`}
   ${nx?`<div class="nxt" onclick="nav(1)"><span>Suivante</span><b>${esc(nx.title)}</b>${nx.key?`<span class="chip">${esc(nx.key)}</span>`:''}</div>`:''}</div>
