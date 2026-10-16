@@ -141,6 +141,13 @@ body.cp-on{padding-bottom:300px}
 .cw{display:flex;align-items:center;gap:8px;padding:0 12px;min-width:0;max-width:100%}
 .cw .cr{flex:1;min-width:0;padding:2px 0}
 .sep{flex:none;min-width:52px;min-height:38px;padding:6px 14px;border-radius:10px;font-size:22px;font-weight:700;line-height:1;background:var(--card2);color:var(--tx)}
+/* ===== Métronome & Tempo ===== */
+.metro-box{display:inline-flex;align-items:center;background:var(--card2);border-radius:10px;padding:2px;gap:4px}
+.metro-dot{width:12px;height:12px;border-radius:50%;background:var(--bd);transition:transform .08s,background .08s}
+.metro-dot.beat{background:var(--wa);transform:scale(1.35)}
+.metro-dot.beat-accent{background:var(--ac);transform:scale(1.5)}
+.tap-btn{background:var(--card2);border:1px solid var(--bd);padding:4px 10px;min-height:36px;border-radius:8px;font-size:12px;font-weight:700}
+.tap-btn:active{background:var(--ac);color:#1a0d00}
 /* ===== Auto-Scroll & Barre de lecture ===== */
 .scroll-box{display:inline-flex;align-items:center;background:var(--card2);border-radius:10px;padding:2px;gap:2px}
 .scroll-btn{min-height:30px;padding:2px 10px;border-radius:8px;font-size:12px;font-weight:700;background:transparent;gap:5px}
@@ -205,7 +212,9 @@ const I=(k,s=18,c='')=>{
     plus:'<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
     phone:'<rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/>',
     download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
-    upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>'
+    upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+    volume:'<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>',
+    mute:'<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>'
   };
   return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="${c}">${p[k]||''}</svg>`;
 };
@@ -255,7 +264,7 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const nrm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const KEY='repet-guitare-v1';
 const secs=()=>['Instru','Couplet','Ref'].map(n=>({n,t:''}));
-const song=(title,key='',band='')=>({id:uid(),title,band,key,capo:'',done:false,prio:false,secs:secs()});
+const song=(title,key='',band='',bpm='',timeSig='4/4')=>({id:uid(),title,band,key,capo:'',bpm,timeSig,done:false,prio:false,secs:secs()});
 function seed(){
   const L=[['Ianao no heriko','','RFF'],['3F'],['Ny Mino','D','Groupe Ny Mino'],['Mahay ny zavatra rehetra','C'],['Misaotra Anao izahay ry Ray','F'],['Tefeo ny foko','F'],['Fa Kristy no antony ahavelomako','F'],['Isaoranay Bessa'],['Manana Anao','E'],['Andriamanitra ô','Bb/A'],['Hery','E'],['Tadiavo Jesoa','G'],["Hatramin'ny farany",'Eb']];
   return {reps:[{id:uid(),name:'Répétition 1',songs:L.map(a=>song(...a))}]};
@@ -327,7 +336,7 @@ function uiConfirm({ title, message, confirmText="Confirmer", isDanger=false, on
 let V={v:'reps',r:null,s:null,q:'',m:false,filter:'all'};
 const rep=()=>D.reps.find(r=>r.id===V.r);
 const sg=()=>rep().songs.find(s=>s.id===V.s);
-const go=(v,r=V.r,s=V.s)=>{if(WL){WL.release().catch(()=>{});WL=null}stopAutoScroll();V={v,r,s,q:'',m:false};render();scrollTo(0,0)};
+const go=(v,r=V.r,s=V.s)=>{if(WL){WL.release().catch(()=>{});WL=null}stopAutoScroll();stopMetronome();V={v,r,s,q:'',m:false};render();scrollTo(0,0)};
 const hit=(s,q)=>nrm([s.title,s.band,s.key,...s.secs.map(x=>x.t)].join(' ')).includes(q);
 
 /* ===== PWA Install Logic ===== */
@@ -464,6 +473,16 @@ function render(){
       <div><label>Titre</label><input value="${esc(s.title)}" oninput="up('title',this.value)"></div>
       <div><label>Groupe</label><input value="${esc(s.band)}" oninput="up('band',this.value)"></div>
       <div class="row"><div><label>Clé</label><input value="${esc(s.key)}" placeholder="D" oninput="up('key',this.value)"></div><div><label>Capo (case)</label><input value="${esc(s.capo)}" inputmode="numeric" placeholder="0" oninput="up('capo',this.value)"></div></div>
+      <div class="row">
+        <div>
+          <label style="display:flex;justify-content:space-between"><span>Tempo (BPM)</span><span style="color:var(--ac);cursor:pointer;font-weight:700" onclick="tapTempoCalc()">Tap Tempo 🥁</span></label>
+          <input id="bpm-input" value="${esc(s.bpm||'')}" inputmode="numeric" placeholder="Ex: 115" oninput="up('bpm',this.value)">
+        </div>
+        <div>
+          <label>Signature rythmique</label>
+          <input value="${esc(s.timeSig||'4/4')}" placeholder="4/4, 6/8, 3/4" oninput="up('timeSig',this.value)">
+        </div>
+      </div>
       ${s.secs.map((x,i)=>`<div class="sec"><div class="h"><input value="${esc(x.n)}" oninput="upSec(${i},'n',this.value)"><button class="ic dg" onclick="delSec(${i})" title="Supprimer la section">${I('x',16)}</button></div><textarea data-sec placeholder="Accords, notes…" oninput="upSec(${i},'t',this.value)">${esc(x.t)}</textarea></div>`).join('')}
       <div class="quick">${['Instru','Couplet','Ref','Pont','Outro'].map(n=>`<button onclick="addSec('${n}')">${I('plus',14)} ${n}</button>`).join('')}</div>
     </main>
@@ -626,16 +645,16 @@ let scrollSpeed = 2;
 try { scrollSpeed = +localStorage.getItem("accordo-scroll-speed") || 2; } catch(e){}
 
 function toggleAutoScroll(){
-  if(scrollTimer) stopAutoScroll();
+  if(scrollTimer) stopAutoScroll();stopMetronome();
   else startAutoScroll();
 }
 
 function startAutoScroll(){
-  stopAutoScroll();
+  stopAutoScroll();stopMetronome();
   scrollTimer = setInterval(()=>{
     const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
     if(window.scrollY >= maxScroll - 4){
-      stopAutoScroll();
+      stopAutoScroll();stopMetronome();
       return;
     }
     window.scrollBy({ top: scrollSpeed, behavior: "instant" });
@@ -666,6 +685,101 @@ function updateScrollUI(){
     btn.classList.toggle("active", !!scrollTimer);
   }
   if(val) val.textContent = `x${scrollSpeed}`;
+}
+
+/* ===== Métronome Web Audio API ===== */
+let metroTimer = null, metroBeat = 0, metroAudio = false, audioCtx = null;
+let tapTimes = [];
+
+function tapTempoCalc(){
+  const now = Date.now();
+  tapTimes = tapTimes.filter(t => now - t < 3000);
+  tapTimes.push(now);
+  if(tapTimes.length > 1){
+    const intervals = [];
+    for(let i=1; i<tapTimes.length; i++) intervals.push(tapTimes[i] - tapTimes[i-1]);
+    const avg = intervals.reduce((a,b)=>a+b, 0) / intervals.length;
+    const bpm = Math.round(60000 / avg);
+    if(bpm >= 40 && bpm <= 260){
+      up('bpm', String(bpm));
+      const inp = document.getElementById('bpm-input');
+      if(inp) inp.value = bpm;
+      const chip = document.getElementById('bpm-chip');
+      if(chip) chip.textContent = bpm + ' BPM';
+    }
+  }
+}
+
+function playClick(accent=false){
+  if(!metroAudio) return;
+  try {
+    if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if(audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(accent ? 880 : 520, audioCtx.currentTime);
+    gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.04);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.045);
+  } catch(e){}
+}
+
+function toggleMetronome(){
+  if(metroTimer) stopMetronome();
+  else startMetronome();
+}
+
+function startMetronome(){
+  stopMetronome();
+  const s = rep().songs[V.i];
+  const bpm = parseInt(s && s.bpm) || 120;
+  const beats = parseInt((s && s.timeSig || '4').split('/')[0]) || 4;
+  const interval = (60 / bpm) * 1000;
+  metroBeat = 0;
+  metroTimer = setInterval(()=>{
+    const isAccent = metroBeat === 0;
+    playClick(isAccent);
+    const dot = document.getElementById('metro-dot');
+    if(dot){
+      dot.className = isAccent ? 'metro-dot beat-accent' : 'metro-dot beat';
+      setTimeout(()=>{ if(dot) dot.className = 'metro-dot'; }, 80);
+    }
+    metroBeat = (metroBeat + 1) % beats;
+  }, interval);
+  updateMetroUI();
+}
+
+function stopMetronome(){
+  if(metroTimer){
+    clearInterval(metroTimer);
+    metroTimer = null;
+  }
+  updateMetroUI();
+}
+
+function toggleMetroSound(){
+  metroAudio = !metroAudio;
+  if(metroAudio && !audioCtx){
+    try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }catch(e){}
+  }
+  updateMetroUI();
+}
+
+function updateMetroUI(){
+  const btn = document.getElementById('metro-toggle-btn');
+  const snd = document.getElementById('metro-snd-btn');
+  if(btn){
+    btn.classList.toggle('active', !!metroTimer);
+    btn.innerHTML = metroTimer ? `${I('pause',12)} Arrêter` : `${I('play',12)} Battre`;
+  }
+  if(snd){
+    snd.innerHTML = metroAudio ? I('volume',14) : I('mute',14);
+    snd.title = metroAudio ? 'Son activé' : 'Son coupé';
+  }
 }
 
 const $=s=>document.querySelector(s);
