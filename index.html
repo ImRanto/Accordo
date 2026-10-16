@@ -127,6 +127,7 @@ body:has(:is(input,textarea):focus) .bar{display:none}
   :root{--w:680px}
   body{border-inline:1px solid var(--bd)}
 }
+
 /* ===== Suggestions d'accords ===== */
 .cp{position:fixed;left:0;right:0;bottom:var(--kb,0px);max-width:var(--w);margin:auto;z-index:15;background:var(--bg);border-top:1px solid var(--bd);padding:6px 0;display:grid;gap:4px;box-shadow:0 -6px 16px rgba(0,0,0,.25);grid-template-columns:minmax(0,1fr)}
 .cr{display:flex;gap:8px;overflow-x:auto;padding:2px 12px;align-items:center;scrollbar-width:none;-webkit-overflow-scrolling:touch;min-width:0;max-width:100%;overscroll-behavior-x:contain}
@@ -140,6 +141,18 @@ body.cp-on{padding-bottom:300px}
 .cw{display:flex;align-items:center;gap:8px;padding:0 12px;min-width:0;max-width:100%}
 .cw .cr{flex:1;min-width:0;padding:2px 0}
 .sep{flex:none;min-width:52px;min-height:38px;padding:6px 14px;border-radius:10px;font-size:22px;font-weight:700;line-height:1;background:var(--card2);color:var(--tx)}
+/* ===== Barre d'outils de lecture & Transposition ===== */
+.read-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:6px 10px;margin-bottom:12px;flex-wrap:wrap}
+.tool-group{display:flex;align-items:center;gap:8px}
+.tool-label{font-size:11px;font-weight:700;color:var(--mu);text-transform:uppercase;letter-spacing:.05em}
+.trans-box{display:inline-flex;align-items:center;background:var(--card2);border-radius:10px;padding:2px;gap:2px}
+.tb-btn{min-height:30px;padding:2px 8px;border-radius:8px;font-size:12px;font-weight:700;background:transparent}
+.tb-btn:active{background:var(--card)}
+.tb-val{min-height:30px;padding:2px 8px;border-radius:8px;font-size:12px;font-weight:800;background:transparent;color:var(--mu);cursor:pointer}
+.tb-val.active{color:var(--ac);background:var(--ac2)}
+.ch{cursor:pointer;border-radius:4px;padding:1px 3px;transition:background .15s}
+.ch:active{background:var(--ac2)}
+
 /* ===== Mode lecture ===== */
 .read{padding:16px 16px 0;animation:rin .22s ease both}
 @keyframes rin{from{opacity:0;transform:translateX(var(--dx,0))}to{opacity:1;transform:none}}
@@ -565,7 +578,43 @@ function backup(){
   m.querySelector('#im').onclick=()=>{try{const o=JSON.parse(t.value);if(!o.reps)throw 0;if(!confirm('Remplacer toutes les données actuelles ?'))return;D=o;save();m.remove();go('reps');toast('Données importées avec succès !')}catch(e){alert('Format JSON invalide.')}};
 }
 
+
 /* ===== Suggestions d'accords ===== */
+function transposeNote(n, semi, preferFlat=false){
+  if(!n) return "";
+  const pc = (pcOf(n) + semi + 120) % 12;
+  const useFlat = preferFlat || n.includes("b");
+  return (useFlat ? FL : SH)[pc];
+}
+
+function transposeChordStr(chordStr, semi, preferFlat=false){
+  if(!semi) return chordStr;
+  const c = parseChord(chordStr);
+  if(!c) return chordStr;
+  const newR = transposeNote(c.r, semi, preferFlat);
+  const newB = c.b ? "/" + transposeNote(c.b, semi, preferFlat) : "";
+  return newR + c.q + c.s + c.u + newB;
+}
+
+function transposeKey(keyStr, semi){
+  if(!semi || !keyStr) return keyStr;
+  const k = parseKey(keyStr);
+  if(!k) return keyStr;
+  const newRoot = transposeNote(k.root, semi, k.flat);
+  return newRoot + (k.minor ? "m" : "");
+}
+
+function shiftTranspose(delta){
+  if(delta === 0){
+    V.transpose = 0;
+  } else {
+    V.transpose = (V.transpose || 0) + delta;
+    if(V.transpose > 11) V.transpose -= 12;
+    if(V.transpose < -11) V.transpose += 12;
+  }
+  render();
+}
+
 const $=s=>document.querySelector(s);
 const SH=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'],FL=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
 const FM=['F','Bb','Eb','Ab','Db','Gb'],FN=['D','G','C','F','Bb','Eb'];
@@ -632,11 +681,19 @@ function addNl(){
 let WL=null,FS=22;
 try{FS=+localStorage.getItem('accordo-fs')||22}catch(e){}
 const PAL=['var(--ac)','var(--ok)','var(--wa)','#6ea8ff','#c78bff'];
-function chordsHTML(t){
+function chordsHTML(t, semi=0){
+  const L = rep() ? rep().songs : [];
+  const s = L[V.i] || (sg ? sg() : null);
+  const K = s && s.key ? parseKey(s.key) : null;
+  const preferFlat = K ? K.flat : false;
   return t.split('\n').map(l=>l.split(/(\s+)/).map(w=>{
     if(!w.trim())return w;
     if(w==='-'||w==='–')return '<span class="sp">–</span>';
-    return parseChord(w)?`<span class="ch">${esc(w)}</span>`:esc(w);
+    if(parseChord(w)){
+      const ch = semi ? transposeChordStr(w, semi, preferFlat) : w;
+      return `<span class="ch">${esc(ch)}</span>`;
+    }
+    return esc(w);
   }).join('')).join('\n');
 }
 function readHTML(L,s){
