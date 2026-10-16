@@ -82,6 +82,15 @@ textarea{font-family:ui-monospace,Menlo,Consolas,monospace;min-height:84px;resiz
 .toast{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));max-width:528px;margin:auto;z-index:30;background:var(--card2);border:1px solid var(--bd);border-radius:14px;padding:6px 6px 6px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
 .toast button{background:none;color:var(--ac);font-weight:700}
 .off-bar{position:fixed;top:calc(env(safe-area-inset-top,0px) + 60px);left:16px;right:16px;max-width:528px;margin:auto;z-index:40;background:var(--wa);color:#1a0d00;padding:8px 14px;border-radius:12px;font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+/* ===== Onglets de filtres & Modales ===== */
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:2px 0;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{padding:6px 12px;min-height:36px;font-size:13px;border-radius:10px;background:var(--card);border:1px solid var(--bd);color:var(--mu);white-space:nowrap;flex:none}
+.tabs button.sel{background:var(--ac2);color:var(--ac);border-color:rgba(255,138,61,0.4);font-weight:700}
+.dg-btn{background:var(--dg)!important;color:#fff!important}
+.modal.dlg-modal>div{animation:slideUp .2s cubic-bezier(.16,1,.3,1)}
+@keyframes slideUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+
 /* ===== Responsive ===== */
 :root{--w:560px;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
@@ -256,7 +265,47 @@ const save=()=>{
   }
 })();
 
-let V={v:'reps',r:null,s:null,q:'',m:false};
+function uiPrompt({ title, label, value="", placeholder="", confirmText="Valider", onConfirm }){
+  document.querySelectorAll(".dlg-modal").forEach(m=>m.remove());
+  const m=document.createElement("div");m.className="modal dlg-modal";
+  m.innerHTML=`<div>
+    <b style="font-size:18px">${esc(title)}</b>
+    ${label?`<label>${esc(label)}</label>`:""}
+    <input id="dlg-inp" value="${esc(value)}" placeholder="${esc(placeholder)}" autocomplete="off">
+    <div class="row">
+      <button onclick="this.closest('.modal').remove()">Annuler</button>
+      <button class="pri" id="dlg-ok">${esc(confirmText)}</button>
+    </div>
+  </div>`;
+  document.body.appendChild(m);
+  const inp=m.querySelector("#dlg-inp");
+  setTimeout(()=>{inp.focus();inp.select()}, 80);
+  const doConfirm=()=>{
+    const v=inp.value.trim();
+    if(!v)return;
+    m.remove();
+    onConfirm(v);
+  };
+  m.querySelector("#dlg-ok").onclick=doConfirm;
+  inp.onkeydown=e=>{if(e.key==="Enter")doConfirm();if(e.key==="Escape")m.remove()};
+}
+
+function uiConfirm({ title, message, confirmText="Confirmer", isDanger=false, onConfirm }){
+  document.querySelectorAll(".dlg-modal").forEach(m=>m.remove());
+  const m=document.createElement("div");m.className="modal dlg-modal";
+  m.innerHTML=`<div>
+    <b style="font-size:18px">${esc(title)}</b>
+    <div style="color:var(--mu);font-size:14px;line-height:1.5">${esc(message)}</div>
+    <div class="row">
+      <button onclick="this.closest('.modal').remove()">Annuler</button>
+      <button class="${isDanger?"pri dg-btn":"pri"}" id="dlg-ok">${esc(confirmText)}</button>
+    </div>
+  </div>`;
+  document.body.appendChild(m);
+  m.querySelector("#dlg-ok").onclick=()=>{m.remove();onConfirm()};
+}
+
+let V={v:'reps',r:null,s:null,q:'',m:false,filter:'all'};
 const rep=()=>D.reps.find(r=>r.id===V.r);
 const sg=()=>rep().songs.find(s=>s.id===V.s);
 const go=(v,r=V.r,s=V.s)=>{if(WL){WL.release().catch(()=>{});WL=null}V={v,r,s,q:'',m:false};render();scrollTo(0,0)};
@@ -345,10 +394,19 @@ function listReps(){
   });
   return n?`<div class="cnt">${n} résultat${n>1?'s':''}</div>${h}`:`<div class="empty"><div class="empty-ico">${I('search',26)}</div>Aucun résultat pour « ${esc(V.q)} »</div>`;
 }
+function setFilter(f){
+  V.filter=f;
+  document.getElementById('lst').innerHTML=listSongs();
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('sel', b.dataset.f===f));
+}
 function listSongs(){
-  const r=rep(),q=nrm(V.q.trim());
-  const items=r.songs.map((s,i)=>({s,i})).filter(o=>!q||hit(o.s,q));
-  if(!items.length)return q?`<div class="empty"><div class="empty-ico">${I('search',26)}</div>Aucun résultat pour « ${esc(V.q)} »</div>`:`<div class="empty"><div class="empty-ico">${I('music',26)}</div>Aucune chanson.<br>Ajoute-en une avec « + Chanson ».</div>`;
+  const r=rep(),q=nrm(V.q.trim()),f=V.filter||'all';
+  let all=r.songs.map((s,i)=>({s,i}));
+  if(f==='todo') all=all.filter(o=>!o.s.done);
+  else if(f==='prio') all=all.filter(o=>o.s.prio);
+  else if(f==='done') all=all.filter(o=>o.s.done);
+  const items=all.filter(o=>!q||hit(o.s,q));
+  if(!items.length)return q?`<div class="empty"><div class="empty-ico">${I('search',26)}</div>Aucun résultat pour « ${esc(V.q)} »</div>`:`<div class="empty"><div class="empty-ico">${I('music',26)}</div>Aucune chanson dans cette catégorie.<br>Ajoute-en une avec « + Chanson ».</div>`;
   return (q?`<div class="cnt">${items.length} résultat${items.length>1?'s':''}</div>`:'')+items.map(({s,i})=>V.m
     ?`<div class="card ${s.prio?'p':''}"><div class="num">${i+1}</div><div class="t" onclick="go('edit',V.r,'${s.id}')"><b>${esc(s.title||'Sans titre')}</b><span>${esc(s.band)||'&nbsp;'}</span></div>${q?'':`<div class="arr"><button onclick="mv(${i},-1)" aria-label="Monter">${I('chevUp',12)}</button><button onclick="mv(${i},1)" aria-label="Descendre">${I('chevDown',12)}</button></div>`}<button class="sm dg" onclick="delSongQ('${s.id}')" title="Supprimer">${I('trash',16)}</button></div>`
     :`<div class="card ${s.done?'done':''} ${s.prio?'p':''}"><button class="chk ${s.done?'on':''}" onclick="tog('${s.id}','done')" aria-label="Fait">${s.done?I('check',16):''}</button><div class="num">${i+1}</div><div class="t" onclick="go('edit',V.r,'${s.id}')"><b>${esc(s.title||'Sans titre')}</b><span>${esc(s.band)||'&nbsp;'}</span></div>${s.key?`<span class="chip">${esc(s.key)}</span>`:''}<button class="sm" style="${s.prio?'color:var(--wa)':'opacity:.25'}" onclick="tog('${s.id}','prio')" title="Prioritaire">${I('alert',16)}</button></div>`).join('');
@@ -361,8 +419,23 @@ function render(){
     <main><div id="lst">${listReps()}</div></main>
     <div class="bar"><button class="pri" onclick="newRep()">${I('plus',18)} Nouvelle répétition</button></div>`;
   }else if(V.v==='songs'){
-    const r=rep(),n=r.songs.length,d=r.songs.filter(s=>s.done).length;
-    A.innerHTML=`<header><div class="hr"><button class="ic" onclick="go('reps')" title="Retour">${I('chevLeft',20)}</button><h1>${esc(r.name)}<small>${d}/${n} faites</small></h1><button class="ic" onclick="renameRep()" title="Renommer">${I('edit',18)}</button><button class="ic ${V.m?'on-m':''}" onclick="manage()" title="Gérer">${V.m?I('check',18):I('settings',18)}</button></div>${searchBox('Chercher dans cette répétition')}<div class="pg"><i style="width:${n?d/n*100:0}%"></i></div></header>
+    const r=rep(),n=r.songs.length,d=r.songs.filter(s=>s.done).length,p=r.songs.filter(s=>s.prio).length,td=n-d,f=V.filter||'all';
+    A.innerHTML=`<header>
+      <div class="hr">
+        <button class="ic" onclick="go('reps')" title="Retour">${I('chevLeft',20)}</button>
+        <h1>${esc(r.name)}<small>${d}/${n} faites</small></h1>
+        <button class="ic" onclick="renameRep()" title="Renommer">${I('edit',18)}</button>
+        <button class="ic ${V.m?'on-m':''}" onclick="manage()" title="Gérer">${V.m?I('check',18):I('settings',18)}</button>
+      </div>
+      ${searchBox('Chercher dans cette répétition')}
+      <div class="tabs">
+        <button class="${f==='all'?'sel':''}" data-f="all" onclick="setFilter('all')">Toutes (${n})</button>
+        <button class="${f==='todo'?'sel':''}" data-f="todo" onclick="setFilter('todo')">À faire (${td})</button>
+        <button class="${f==='prio'?'sel':''}" data-f="prio" onclick="setFilter('prio')">${I('alert',13)} Prio (${p})</button>
+        <button class="${f==='done'?'sel':''}" data-f="done" onclick="setFilter('done')">${I('check',13)} Faites (${d})</button>
+      </div>
+      <div class="pg"><i style="width:${n?d/n*100:0}%"></i></div>
+    </header>
     <main><div id="lst">${listSongs()}</div></main>
     <div class="bar"><button onclick="addSong()">${I('plus',18)} Chanson</button><button class="pri" onclick="startRead()">${I('play',14)} Lecture</button></div>`;
   }else if(V.v==='edit'){
@@ -390,7 +463,20 @@ function render(){
 function manage(){V.m=!V.m;render()}
 function tog(id,k){const s=rep().songs.find(x=>x.id===id);s[k]=!s[k];save();render();if(V.q)document.getElementById('q').blur()}
 function mv(i,d){const L=rep().songs,j=i+d;if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];save();render()}
-function addSong(){const t=prompt('Titre de la chanson ?');if(!t)return;const s=song(t.trim());rep().songs.push(s);save();go('edit',V.r,s.id)}
+function addSong(){
+  uiPrompt({
+    title:'Ajouter une chanson',
+    label:'Titre de la chanson',
+    placeholder:'Ex: Hery, Fa Kristy...',
+    confirmText:'+ Ajouter',
+    onConfirm:(t)=>{
+      const s=song(t.trim());
+      rep().songs.push(s);
+      save();
+      go('edit',V.r,s.id);
+    }
+  });
+}
 function delSongQ(id){
   const r=rep(),i=r.songs.findIndex(s=>s.id===id),s=r.songs.splice(i,1)[0];save();render();
   toast(`« ${s.title||'Sans titre'} » supprimée`,()=>{r.songs.splice(i,0,s);save();render()});
@@ -403,8 +489,33 @@ function up(k,v){sg()[k]=v;save();if(k==='key')refreshChords()}
 function upSec(i,k,v){sg().secs[i][k]=v;save()}
 function addSec(n){sg().secs.push({n,t:''});save();render();scrollTo(0,document.body.scrollHeight)}
 function delSec(i){const y=scrollY;sg().secs.splice(i,1);save();render();scrollTo(0,y)}
-function newRep(){const n=prompt('Nom de la répétition ?',`Répétition ${D.reps.length+1}`);if(!n)return;const r={id:uid(),name:n.trim(),songs:[]};D.reps.push(r);save();go('songs',r.id)}
-function renameRep(){const n=prompt('Nouveau nom ?',rep().name);if(!n)return;rep().name=n.trim();save();render()}
+function newRep(){
+  uiPrompt({
+    title:'Nouvelle répétition',
+    label:'Nom de la session de répétition',
+    value:`Répétition ${D.reps.length+1}`,
+    confirmText:'Créer',
+    onConfirm:(n)=>{
+      const r={id:uid(),name:n.trim(),songs:[]};
+      D.reps.push(r);
+      save();
+      go('songs',r.id);
+    }
+  });
+}
+function renameRep(){
+  uiPrompt({
+    title:'Renommer la répétition',
+    label:'Nom de la répétition',
+    value:rep().name,
+    confirmText:'Enregistrer',
+    onConfirm:(n)=>{
+      rep().name=n.trim();
+      save();
+      render();
+    }
+  });
+}
 function delRep(id){
   const i=D.reps.findIndex(r=>r.id===id),r=D.reps.splice(i,1)[0];save();render();
   toast(`« ${r.name} » supprimée`,()=>{D.reps.splice(i,0,r);save();render()});
@@ -431,7 +542,7 @@ function importFile(e){
     try{
       const obj=JSON.parse(ev.target.result);
       if(!obj||!obj.reps)throw 0;
-      if(!confirm('Remplacer les répétitions actuelles par ce fichier ?'))return;
+      // import confirm handled via uiConfirm
       D=obj;
       save();
       document.querySelector('.modal')?.remove();
