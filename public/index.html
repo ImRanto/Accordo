@@ -143,6 +143,17 @@ body:has(:is(input,textarea):focus) .bar{display:none}
 }
 
 
+
+/* ===== Gestion Intelligente du Capodastre ===== */
+.capo-box{background:var(--card2);border:1px solid var(--bd);border-radius:12px;padding:8px 12px;margin-top:6px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.capo-info{font-size:12px;color:var(--mu)}
+.capo-info b{color:var(--ac)}
+.capo-pick{display:flex;gap:4px;overflow-x:auto;padding:2px 0}
+.capo-pick button{min-width:32px;height:32px;min-height:32px;padding:0;font-size:12px;font-weight:700;border-radius:8px;background:var(--card);border:1px solid var(--bd)}
+.capo-pick button.sel{background:var(--ac);color:#1a0d00;border-color:var(--ac)}
+.capo-opt-btn{background:var(--ac2);color:var(--ac);font-size:11px;font-weight:700;padding:4px 8px;min-height:30px;border-radius:8px;display:inline-flex;align-items:center;gap:4px;border:1px solid rgba(255,138,61,0.3)}
+.capo-badge-chip{background:var(--wa)!important;color:#1a0d00!important;font-weight:800!important;cursor:pointer}
+
 /* ===== Reconnaissance Chiffres Romains & Degrés Harmoniques ===== */
 .deg-toggle{display:inline-flex;background:var(--card2);border-radius:10px;padding:2px;gap:2px}
 .deg-btn{min-height:30px;padding:2px 10px;border-radius:8px;font-size:12px;font-weight:700;background:transparent;color:var(--mu)}
@@ -364,10 +375,10 @@ function uiConfirm({ title, message, confirmText="Confirmer", isDanger=false, on
   m.querySelector("#dlg-ok").onclick=()=>{m.remove();onConfirm()};
 }
 
-let V={v:'reps',r:null,s:null,q:'',m:false,filter:'all',transpose:0,viewMode:localStorage.getItem('accordo-view-mode')||'chords',palMode:localStorage.getItem('accordo-pal-mode')||'chords'};
+let V={v:'reps',r:null,s:null,q:'',m:false,filter:'all',transpose:0,viewMode:localStorage.getItem('accordo-view-mode')||'chords',palMode:localStorage.getItem('accordo-pal-mode')||'chords',capoView:localStorage.getItem('accordo-capo-view')||'capo_shapes'};
 const rep=()=>D.reps.find(r=>r.id===V.r);
 const sg=()=>rep().songs.find(s=>s.id===V.s);
-const go=(v,r=V.r,s=V.s)=>{if(WL){WL.release().catch(()=>{});WL=null}stopAutoScroll();stopMetronome();V={v,r,s,q:'',m:false,filter:'all',transpose:0,viewMode:V.viewMode||'chords',palMode:V.palMode||'chords'};render();scrollTo(0,0)};
+const go=(v,r=V.r,s=V.s)=>{if(WL){WL.release().catch(()=>{});WL=null}stopAutoScroll();stopMetronome();V={v,r,s,q:'',m:false,filter:'all',transpose:0,viewMode:V.viewMode||'chords',palMode:V.palMode||'chords',capoView:V.capoView||'capo_shapes'};render();scrollTo(0,0)};
 const hit=(s,q)=>nrm([s.title,s.band,s.key,...s.secs.map(x=>x.t)].join(' ')).includes(q);
 
 /* ===== PWA Install Logic ===== */
@@ -505,12 +516,29 @@ function render(){
       <div><label>Groupe</label><input value="${esc(s.band)}" oninput="up('band',this.value)"></div>
       <div class="row">
         <div>
-          <label style="display:flex;justify-content:space-between"><span>Clé</span><span style="color:var(--ac);cursor:pointer;font-weight:700" onclick="autoDetectKey()">🔍 Détecter clé</span></label>
+          <label style="display:flex;justify-content:space-between"><span>Clé réelle (sonore)</span><span style="color:var(--ac);cursor:pointer;font-weight:700" onclick="autoDetectKey()">🔍 Détecter</span></label>
           <input value="${esc(s.key)}" placeholder="Ex: C, G, D, Bb, Am..." oninput="up('key',this.value);renderKeyPreview()">
         </div>
         <div>
-          <label>Capo (case)</label>
-          <input value="${esc(s.capo)}" inputmode="numeric" placeholder="0" oninput="up('capo',this.value)">
+          <label style="display:flex;justify-content:space-between"><span>Capo (case)</span><span style="color:var(--ac);cursor:pointer;font-weight:700" onclick="openCapoAdvisorModal()">💡 Optimiseur</span></label>
+          <input value="${esc(s.capo)}" inputmode="numeric" placeholder="0 = sans capo" oninput="up('capo',this.value);renderKeyPreview()">
+        </div>
+      </div>
+      <!-- Sélecteur rapide de Capo & Assistant visuel -->
+      <div class="capo-box">
+        <div class="capo-pick">
+          ${[0, 1, 2, 3, 4, 5, 6, 7].map(f => `
+            <button class="${(parseInt(s.capo)||0)===f?'sel':''}" onclick="quickSetCapo(${f})">${f===0?'0':f}</button>
+          `).join('')}
+        </div>
+        <div class="capo-info">
+          ${parseInt(s.capo) > 0 ? `
+            🎸 Capo <b>${s.capo}</b> · Doigtés à jouer en : <b>${esc(getCapoKey(s.key||'C', s.capo))}</b>
+            <button class="capo-opt-btn" onclick="convertPartitionForCapo()" style="margin-left:6px" title="Adapter les accords écrits au capo">🔄 Adapter partition</button>
+          ` : `
+            <span>Manche standard.</span>
+            <button class="capo-opt-btn" onclick="openCapoAdvisorModal()" style="margin-left:6px">💡 Trouver le meilleur capo</button>
+          `}
         </div>
       </div>
       <div id="key-degrees-preview" class="key-preview">${getKeyDegreesPreview(s.key)}</div>
@@ -608,8 +636,8 @@ function delRep(id){
   const i=D.reps.findIndex(r=>r.id===id),r=D.reps.splice(i,1)[0];save();render();
   toast(`« ${r.name} » supprimée`,()=>{D.reps.splice(i,0,r);save();render()});
 }
-function startRead(){const L=rep().songs;if(!L.length)return;const i=L.findIndex(s=>!s.done);V={v:'read',r:V.r,s:null,i:i<0?0:i,q:'',m:false,dx:'0px',transpose:0,viewMode:V.viewMode||'chords',palMode:V.palMode||'chords'};try{navigator.wakeLock.request('screen').then(l=>{WL=l}).catch(()=>{})}catch(e){}render();scrollTo(0,0)}
-function previewSong(){const L=rep().songs,i=L.findIndex(x=>x.id===V.s);if(i<0)return;V={v:'read',r:V.r,s:V.s,i,q:'',m:false,dx:'0px',from:'edit',transpose:0,viewMode:V.viewMode||'chords',palMode:V.palMode||'chords'};try{navigator.wakeLock.request('screen').then(l=>{WL=l}).catch(()=>{})}catch(e){}render();scrollTo(0,0)}
+function startRead(){const L=rep().songs;if(!L.length)return;const i=L.findIndex(s=>!s.done);V={v:'read',r:V.r,s:null,i:i<0?0:i,q:'',m:false,dx:'0px',transpose:0,viewMode:V.viewMode||'chords',palMode:V.palMode||'chords',capoView:V.capoView||'capo_shapes'};try{navigator.wakeLock.request('screen').then(l=>{WL=l}).catch(()=>{})}catch(e){}render();scrollTo(0,0)}
+function previewSong(){const L=rep().songs,i=L.findIndex(x=>x.id===V.s);if(i<0)return;V={v:'read',r:V.r,s:V.s,i,q:'',m:false,dx:'0px',from:'edit',transpose:0,viewMode:V.viewMode||'chords',palMode:V.palMode||'chords',capoView:V.capoView||'capo_shapes'};try{navigator.wakeLock.request('screen').then(l=>{WL=l}).catch(()=>{})}catch(e){}render();scrollTo(0,0)}
 function nav(d){const n=V.i+d,L=rep().songs;if(n<0||n>=L.length)return;V.i=n;V.dx=d>0?'28px':'-28px';V.transpose=0;render();scrollTo(0,0)}
 
 function exportFile(){
@@ -656,6 +684,185 @@ function backup(){
 
 
 
+
+
+/* ===== Moteur de Calcul Intelligent du Capodastre ===== */
+const OPEN_CHORD_FRIENDLY = new Set([
+  'C', 'G', 'D', 'A', 'E',
+  'Em', 'Am', 'Dm',
+  'C7', 'G7', 'D7', 'A7', 'E7',
+  'Cmaj7', 'Dsus2', 'Dsus4', 'Asus4', 'Esus4'
+]);
+
+function getCapoKey(keyStr, capoFret){
+  const k = parseKey(keyStr);
+  if(!k) return keyStr;
+  const capo = parseInt(capoFret) || 0;
+  if(!capo) return k.root + (k.minor ? 'm' : '');
+  const newRoot = transposeNote(k.root, -capo, k.flat);
+  return newRoot + (k.minor ? 'm' : '');
+}
+
+function getConcertKey(capoKeyStr, capoFret){
+  const k = parseKey(capoKeyStr);
+  if(!k) return capoKeyStr;
+  const capo = parseInt(capoFret) || 0;
+  if(!capo) return k.root + (k.minor ? 'm' : '');
+  const newRoot = transposeNote(k.root, capo, k.flat);
+  return newRoot + (k.minor ? 'm' : '');
+}
+
+function evaluateCapoOptions(keyStr, chordsList=[]){
+  const k = parseKey(keyStr) || { root: 'C', minor: false, flat: false, pc: 0 };
+  const list = (chordsList.length ? chordsList : ['C','G','Am','F']).filter(Boolean);
+  const results = [];
+
+  for(let capo = 0; capo <= 7; capo++){
+    const capoKeyRoot = transposeNote(k.root, -capo, k.flat);
+    const capoKeyStr = capoKeyRoot + (k.minor ? 'm' : '');
+    const shapes = list.map(c => {
+      const base = c.replace(/^[\(\[]/, '').replace(/[\)\]]$/, '');
+      return transposeChordStr(base, -capo, k.flat);
+    });
+    
+    let openCount = 0;
+    shapes.forEach(ch => {
+      const b = ch.split('/')[0];
+      if(OPEN_CHORD_FRIENDLY.has(b)) openCount++;
+    });
+
+    const percent = list.length ? Math.round((openCount / list.length) * 100) : 50;
+    const comfortScore = percent - (capo > 4 ? (capo - 4) * 4 : 0);
+
+    results.push({
+      capo,
+      capoKey: capoKeyStr,
+      shapes: shapes.slice(0, 4),
+      openCount,
+      percent,
+      comfortScore
+    });
+  }
+
+  results.sort((a,b) => b.comfortScore - a.comfortScore);
+  return results;
+}
+
+function quickSetCapo(fret){
+  const s = sg();
+  if(!s) return;
+  s.capo = fret === 0 ? '' : String(fret);
+  save();
+  render();
+}
+
+function setCapoView(m){
+  V.capoView = m;
+  try { localStorage.setItem('accordo-capo-view', m); } catch(e){}
+  render();
+}
+
+function openCapoAdvisorModal(){
+  const s = (V.v === 'read' ? rep().songs[V.i] : sg()) || {};
+  const baseKey = s.key || detectKeyFromSong(s) || 'C';
+  const chords = [];
+  (s.secs || []).forEach(sec => {
+    (sec.t || '').split(/\s+/).forEach(w => {
+      const c = w.replace(/^[\(\[]/, '').replace(/[\)\]]$/, '');
+      if(parseChord(c) && !chords.includes(c)) chords.push(c);
+    });
+  });
+
+  const options = evaluateCapoOptions(baseKey, chords);
+  const curCapo = parseInt(s.capo) || 0;
+
+  const m = document.createElement('div');
+  m.className = 'modal dlg-modal';
+  m.innerHTML = `<div>
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div>
+        <b style="font-size:20px;display:flex;align-items:center;gap:6px">💡 Optimiseur de Capodastre</b>
+        <span style="color:var(--mu);font-size:13px">Tonalité réelle de la chanson : <b>${esc(baseKey)}</b></span>
+      </div>
+      <button class="ic" onclick="this.closest('.modal').remove()">${I('x', 18)}</button>
+    </div>
+
+    <div style="color:var(--mu);font-size:13px;line-height:1.4">
+      Trouve automatiquement la case de capo idéale pour jouer avec un maximum d'accords ouverts et confortables (Do, Sol, Ré, Mi, La) sans barrés fatigants :
+    </div>
+
+    <div style="display:grid;gap:8px;max-height:55vh;overflow-y:auto;padding-right:4px">
+      ${options.map((opt, idx) => {
+        const isCur = opt.capo === curCapo;
+        const isBest = idx === 0;
+        return `<div style="background:var(--card);border:1px solid ${isBest?'var(--ac)':isCur?'var(--ok)':'var(--bd)'};border-radius:14px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:10px">
+          <div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <b style="font-size:15px">${opt.capo === 0 ? 'Sans Capo (Case 0)' : 'Capo Case ' + opt.capo}</b>
+              ${isBest ? '<span style="background:var(--ac);color:#1a0d00;font-size:11px;font-weight:800;padding:2px 6px;border-radius:6px">RECOMMANDÉ</span>' : ''}
+              ${isCur ? '<span style="background:var(--ok);color:#06240f;font-size:11px;font-weight:800;padding:2px 6px;border-radius:6px">ACTUEL</span>' : ''}
+            </div>
+            <div style="font-size:13px;color:var(--mu);margin-top:2px">
+              Doigtés en <b>${esc(opt.capoKey)}</b> · Formes : ${opt.shapes.map(esc).join(' - ') || 'Ouvertes'}
+            </div>
+            <div style="font-size:12px;color:var(--wa);margin-top:2px">
+              Facilité : ${opt.percent}% accords ouverts
+            </div>
+          </div>
+          <button class="${isBest?'pri':''}" style="flex:none;min-height:36px;padding:4px 12px;font-size:12px" onclick="applyCapoFret(${opt.capo});this.closest('.modal').remove()">
+            ${isCur ? 'Sélectionné' : 'Appliquer'}
+          </button>
+        </div>`;
+      }).join('')}
+    </div>
+
+    <button onclick="this.closest('.modal').remove()">Fermer</button>
+  </div>`;
+  document.body.appendChild(m);
+}
+
+function applyCapoFret(capoFret){
+  const s = sg ? sg() : (rep().songs ? rep().songs[V.i] : null);
+  if(!s) return;
+  const oldCapo = s.capo;
+  s.capo = capoFret === 0 ? '' : String(capoFret);
+  save();
+  render();
+  toast(`Capo réglé sur case ${capoFret} (Positions de ${getCapoKey(s.key||'C', capoFret)}) ✓`, () => {
+    s.capo = oldCapo;
+    save();
+    render();
+  });
+}
+
+function convertPartitionForCapo(){
+  const s = sg();
+  if(!s) return;
+  const capo = parseInt(s.capo) || 0;
+  if(capo === 0){
+    alert('Renseignez d\'abord une case de capo (ex: Capo 2 ou 3) pour adapter la partition.');
+    return;
+  }
+  const oldSecs = JSON.parse(JSON.stringify(s.secs));
+  s.secs.forEach(sec => {
+    sec.t = (sec.t || '').split('\n').map(l => {
+      return l.split(/(\s+|[-–])/).map(w => {
+        if(!w || !w.trim() || w === '-' || w === '–') return w;
+        if(parseChord(w)){
+          return transposeChordStr(w, -capo, parseKey(s.key)?.flat);
+        }
+        return w;
+      }).join('');
+    }).join('\n');
+  });
+  save();
+  render();
+  toast(`Partition transposée en doigtés Capo ${capo} ✓`, () => {
+    s.secs = oldSecs;
+    save();
+    render();
+  });
+}
 
 /* ===== Moteur Théorie Musicale & Reconnaissance Chiffres Romains ===== */
 const ROMAN_MAP = { 'i': 1, 'ii': 2, 'iii': 3, 'iv': 4, 'v': 5, 'vi': 6, 'vii': 7 };
@@ -1243,13 +1450,18 @@ function getChordShape(chordStr){
   return { frets: ePattern, base: eFret };
 }
 
-function renderFretboardSVG(chordStr, shape){
+function renderFretboardSVG(chordStr, shape, capoFret=0){
   const baseFret = shape.base || 1;
   const frets = shape.frets;
   const numFrets = 4;
-  const startX = 36, stringSpacing = 24, fretSpacing = 30, startY = 46;
-  let svg = `<svg width="190" height="190" viewBox="0 0 190 190" style="margin:0 auto;display:block">`;
-  if(baseFret === 1){
+  const topOffset = capoFret > 0 ? 12 : 0;
+  const startX = 36, stringSpacing = 24, fretSpacing = 30, startY = 46 + topOffset;
+  let svg = `<svg width="190" height="${190 + topOffset}" viewBox="0 0 190 ${190 + topOffset}" style="margin:0 auto;display:block">`;
+  
+  if(capoFret > 0){
+    svg += `<rect x="${startX-6}" y="${startY-14}" width="${stringSpacing*5+12}" height="8" fill="var(--wa)" rx="3"/>`;
+    svg += `<text x="${startX + stringSpacing*2.5}" y="${startY-18}" font-size="10" font-weight="800" text-anchor="middle" fill="var(--wa)">CAPO ${capoFret}</text>`;
+  } else if(baseFret === 1){
     svg += `<rect x="${startX-2}" y="${startY-4}" width="${stringSpacing*5+4}" height="5" fill="var(--tx)" rx="2"/>`;
   } else {
     svg += `<text x="14" y="${startY+18}" font-size="11" font-weight="700" fill="var(--ac)">fr.${baseFret}</text>`;
@@ -1280,42 +1492,56 @@ function renderFretboardSVG(chordStr, shape){
   svg += `</svg>`;
   return svg;
 }
-
-function showChordDiagram(chordStr, degreeLabel=''){
+function showChordDiagram(chordStr, degreeLabel='', capoFret=0){
   const L = rep() ? rep().songs : [];
   const s = L[V.i] || (typeof sg === 'function' && sg ? sg() : null);
+  const capo = capoFret || (s && parseInt(s.capo)) || 0;
   const baseKey = s && s.key ? s.key : (s ? detectKeyFromSong(s) : 'C');
   const curKey = (V.transpose) ? transposeKey(baseKey, V.transpose) : baseKey;
-  const shape = getChordShape(chordStr);
+  
+  let soundingChord = chordStr;
+  let playedShape = chordStr;
+  let capoExplanation = '';
+  
+  if(capo > 0){
+    soundingChord = transposeChordStr(chordStr, capo);
+    capoExplanation = `<div style="background:var(--card2);border:1px solid rgba(255,203,71,0.4);border-radius:12px;padding:8px 12px;margin:8px 0;font-size:13px;display:flex;align-items:center;gap:10px">
+      <span style="background:var(--wa);color:#1a0d00;padding:2px 8px;border-radius:6px;font-weight:800;font-size:11px">CAPO ${capo}</span>
+      <span>Doigté guitare joué : <b>${esc(playedShape)}</b> ➔ Accord réel résonnant : <b style="color:var(--wa)">${esc(soundingChord)}</b></span>
+    </div>`;
+  }
+
+  const shape = getChordShape(playedShape);
   const m = document.createElement('div');
   m.className = 'modal dlg-modal';
   
   let degBanner = '';
   if(degreeLabel){
-    degBanner = `<div style="background:var(--card2);border:1px solid var(--bd);border-radius:12px;padding:8px 12px;margin:10px 0;font-size:13px;display:flex;align-items:center;gap:10px">
+    degBanner = `<div style="background:var(--card2);border:1px solid var(--bd);border-radius:12px;padding:8px 12px;margin:8px 0;font-size:13px;display:flex;align-items:center;gap:10px">
       <span style="background:var(--ac2);color:var(--ac);padding:3px 8px;border-radius:6px;font-weight:800;font-size:13px">${esc(degreeLabel)}</span>
-      <span>Degré harmonique en tonalité de <b>${esc(curKey)}</b> = Accord de <b>${esc(chordStr)}</b></span>
+      <span>Degré harmonique en tonalité de <b>${esc(curKey)}</b> = Accord de <b>${esc(soundingChord)}</b></span>
     </div>`;
   }
   
   m.innerHTML = `<div>
     <div style="display:flex;justify-content:space-between;align-items:center">
       <div style="display:flex;align-items:center;gap:8px">
-        <b style="font-size:22px;color:var(--ac)">${esc(chordStr)}</b>
+        <b style="font-size:22px;color:var(--ac)">${esc(playedShape)}</b>
+        ${capo > 0 ? `<span style="color:var(--mu);font-size:14px">(sonne ${esc(soundingChord)})</span>` : ''}
         ${degreeLabel ? `<span style="background:var(--ac2);color:var(--ac);font-size:13px;font-weight:700;padding:2px 8px;border-radius:6px">Degré ${esc(degreeLabel)}</span>` : ''}
-        <span style="color:var(--mu);font-size:13px">Position Guitare</span>
       </div>
       <button class="ic" onclick="this.closest('.modal').remove()">${I('x', 18)}</button>
     </div>
+    ${capoExplanation}
     ${degBanner}
     <div style="background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:16px 8px;display:flex;flex-direction:column;align-items:center">
-      ${shape ? renderFretboardSVG(chordStr, shape) : '<div style="color:var(--mu);padding:20px;text-align:center">Position personnalisée ou accord d\'extension.<br><small style="opacity:0.7">Fondamentale : ' + esc(chordStr) + '</small></div>'}
+      ${shape ? renderFretboardSVG(playedShape, shape, capo) : '<div style="color:var(--mu);padding:20px;text-align:center">Position personnalisée ou accord d\'extension.<br><small style="opacity:0.7">Fondamentale : ' + esc(playedShape) + '</small></div>'}
       <div style="display:flex;justify-content:space-between;width:150px;margin-top:6px;font-size:11px;font-weight:700;color:var(--mu)">
         <span>E</span><span>A</span><span>D</span><span>G</span><span>B</span><span>e</span>
       </div>
     </div>
     <div class="row">
-      <button onclick="playChordPreview('${esc(chordStr)}')">${I('volume', 16)} Écouter</button>
+      <button onclick="playChordPreview('${esc(soundingChord)}')">${I('volume', 16)} Écouter son réel (${esc(soundingChord)})</button>
       <button class="pri" onclick="this.closest('.modal').remove()">Fermer</button>
     </div>
   </div>`;
@@ -1403,16 +1629,36 @@ function readToolbarHTML(s){
   const baseKey = s.key || detectKeyFromSong(s);
   const curKey = trans ? transposeKey(baseKey, trans) : baseKey;
   const vm = V.viewMode || 'chords';
+  const cv = V.capoView || 'capo_shapes';
+  const capo = parseInt(s.capo) || 0;
   
   return `<div class="read-toolbar">
+    <!-- Mode d'affichage: Accords / Degrés / Mixte -->
     <div class="tool-group">
-      <span class="tool-label">Mode :</span>
+      <span class="tool-label">Affichage :</span>
       <div class="deg-toggle">
         <button class="deg-btn ${vm==='chords'?'active':''}" onclick="setViewMode('chords')" title="Afficher les accords réels (ex: C, G, Am)">Accords</button>
         <button class="deg-btn ${vm==='degrees'?'active':''}" onclick="setViewMode('degrees')" title="Afficher les chiffres romains (ex: I, V, vi)">Degrés (I)</button>
         <button class="deg-btn ${vm==='both'?'active':''}" onclick="setViewMode('both')" title="Afficher accords + degrés en simultané">Mixte</button>
       </div>
     </div>
+
+    <!-- Gestion intelligente du Capodastre -->
+    ${capo > 0 ? `
+    <div class="tool-group">
+      <span class="tool-label">Capo ${capo} :</span>
+      <div class="deg-toggle">
+        <button class="deg-btn ${cv==='capo_shapes'?'active':''}" onclick="setCapoView('capo_shapes')" title="Positions des doigts (ex: Sol / G)">Doigtés</button>
+        <button class="deg-btn ${cv==='concert'?'active':''}" onclick="setCapoView('concert')" title="Accords réels résonnants (ex: Si♭ / Bb)">Son réel</button>
+        <button class="deg-btn ${cv==='both'?'active':''}" onclick="setCapoView('both')" title="Doigtés + Accords réels simultanés">Mixte</button>
+      </div>
+      <button class="tb-btn" onclick="openCapoAdvisorModal()" title="Optimiser ou changer de Capo">💡</button>
+    </div>` : `
+    <div class="tool-group">
+      <button class="tb-btn" style="border:1px solid var(--bd);border-radius:8px;font-size:12px;display:inline-flex;align-items:center;gap:4px" onclick="openCapoAdvisorModal()" title="Calculer le meilleur capo pour cette chanson">🎸 Capo</button>
+    </div>`}
+
+    <!-- Transposition -->
     <div class="tool-group">
       <span class="tool-label">Tonalité :</span>
       <div class="trans-box">
@@ -1421,6 +1667,8 @@ function readToolbarHTML(s){
         <button class="tb-btn" onclick="shiftTranspose(1)" title="Monter d'un demi-ton">♯</button>
       </div>
     </div>
+
+    <!-- Défilement automatique -->
     <div class="tool-group">
       <div class="scroll-box">
         <button id="scroll-toggle-btn" class="scroll-btn ${scrollTimer?'active':''}" onclick="toggleAutoScroll()">${scrollTimer?I('pause',14)+' Pause':I('play',14)+' Défiler'}</button>
@@ -1429,6 +1677,8 @@ function readToolbarHTML(s){
         <button class="tb-btn" onclick="adjustScrollSpeed(1)" title="Accélérer">+</button>
       </div>
     </div>
+
+    <!-- Métronome -->
     ${s.bpm ? `
     <div class="tool-group">
       <div class="metro-box">
@@ -1443,6 +1693,8 @@ function readToolbarHTML(s){
 function chordsHTML(t, semi=0, viewMode='chords', songKey=''){
   const L = rep() ? rep().songs : [];
   const s = L[V.i] || (typeof sg === 'function' && sg ? sg() : null);
+  const capo = (s && parseInt(s.capo)) || 0;
+  const cv = V.capoView || 'capo_shapes';
   const baseKey = songKey || (s && s.key ? s.key : (s ? detectKeyFromSong(s) : 'C'));
   const effectiveKey = semi ? transposeKey(baseKey, semi) : baseKey;
   const K = parseKey(effectiveKey);
@@ -1459,29 +1711,37 @@ function chordsHTML(t, semi=0, viewMode='chords', songKey=''){
       // 1. Chiffre romain
       if(isRomanNumeral(clean)){
         const baseChord = romanToChord(clean, effectiveKey);
-        const resolvedChord = semi ? transposeChordStr(baseChord, semi, preferFlat) : baseChord;
+        const resolvedReal = semi ? transposeChordStr(baseChord, semi, preferFlat) : baseChord;
+        const playedShape = (capo > 0 && cv !== 'concert') ? transposeChordStr(resolvedReal, -capo, preferFlat) : resolvedReal;
         const degreeLabel = clean;
 
         if(vm === 'degrees'){
-          return `<span class="ch ch-roman" onclick="showChordDiagram('${esc(resolvedChord)}', '${esc(degreeLabel)}')" title="Degré ${esc(degreeLabel)} (${esc(resolvedChord)})">${esc(clean)}</span>`;
+          return `<span class="ch ch-roman" onclick="showChordDiagram('${esc(playedShape)}', '${esc(degreeLabel)}', ${capo})" title="Degré ${esc(degreeLabel)}">${esc(clean)}</span>`;
+        } else if(cv === 'both' && capo > 0){
+          return `<span class="ch ch-both" onclick="showChordDiagram('${esc(playedShape)}', '${esc(degreeLabel)}', ${capo})" title="Doigté ${esc(playedShape)} · Son réel ${esc(resolvedReal)}">${esc(playedShape)}<sup class="deg-sup" style="background:var(--wa);color:#1a0d00">${esc(resolvedReal)}</sup></span>`;
         } else if(vm === 'both'){
-          return `<span class="ch ch-both" onclick="showChordDiagram('${esc(resolvedChord)}', '${esc(degreeLabel)}')" title="Accord ${esc(resolvedChord)} · Degré ${esc(degreeLabel)}">${esc(resolvedChord)}<sup class="deg-sup">${esc(clean)}</sup></span>`;
+          return `<span class="ch ch-both" onclick="showChordDiagram('${esc(playedShape)}', '${esc(degreeLabel)}', ${capo})" title="Accord ${esc(playedShape)} · Degré ${esc(degreeLabel)}">${esc(playedShape)}<sup class="deg-sup">${esc(clean)}</sup></span>`;
         } else {
-          return `<span class="ch" onclick="showChordDiagram('${esc(resolvedChord)}', '${esc(degreeLabel)}')" title="Accord ${esc(resolvedChord)} (issu du degré ${esc(degreeLabel)})">${esc(resolvedChord)}</span>`;
+          const display = (capo > 0 && cv === 'concert') ? resolvedReal : playedShape;
+          return `<span class="ch" onclick="showChordDiagram('${esc(playedShape)}', '${esc(degreeLabel)}', ${capo})" title="Doigté ${esc(playedShape)} (sonne ${esc(resolvedReal)})">${esc(display)}</span>`;
         }
       }
 
       // 2. Accord standard
       if(parseChord(clean)){
-        const transposed = semi ? transposeChordStr(clean, semi, preferFlat) : clean;
-        const degreeLabel = chordToRoman(transposed, effectiveKey);
+        const transposedReal = semi ? transposeChordStr(clean, semi, preferFlat) : clean;
+        const playedShape = (capo > 0 && cv !== 'concert') ? transposeChordStr(transposedReal, -capo, preferFlat) : transposedReal;
+        const degreeLabel = chordToRoman(transposedReal, effectiveKey);
 
         if(vm === 'degrees'){
-          return `<span class="ch ch-roman" onclick="showChordDiagram('${esc(transposed)}', '${esc(degreeLabel)}')" title="Degré ${esc(degreeLabel)} (${esc(transposed)})">${esc(degreeLabel)}</span>`;
+          return `<span class="ch ch-roman" onclick="showChordDiagram('${esc(playedShape)}', '${esc(degreeLabel)}', ${capo})" title="Degré ${esc(degreeLabel)}">${esc(degreeLabel)}</span>`;
+        } else if(cv === 'both' && capo > 0){
+          return `<span class="ch ch-both" onclick="showChordDiagram('${esc(playedShape)}', '${esc(degreeLabel)}', ${capo})" title="Doigté ${esc(playedShape)} · Son réel ${esc(transposedReal)}">${esc(playedShape)}<sup class="deg-sup" style="background:var(--wa);color:#1a0d00">${esc(transposedReal)}</sup></span>`;
         } else if(vm === 'both'){
-          return `<span class="ch ch-both" onclick="showChordDiagram('${esc(transposed)}', '${esc(degreeLabel)}')" title="Accord ${esc(transposed)} · Degré ${esc(degreeLabel)}">${esc(transposed)}<sup class="deg-sup">${esc(degreeLabel)}</sup></span>`;
+          return `<span class="ch ch-both" onclick="showChordDiagram('${esc(playedShape)}', '${esc(degreeLabel)}', ${capo})" title="Accord ${esc(playedShape)} · Degré ${esc(degreeLabel)}">${esc(playedShape)}<sup class="deg-sup">${esc(degreeLabel)}</sup></span>`;
         } else {
-          return `<span class="ch" onclick="showChordDiagram('${esc(transposed)}', '${esc(degreeLabel)}')" title="Voir le diagramme d'accord">${esc(transposed)}</span>`;
+          const display = (capo > 0 && cv === 'concert') ? transposedReal : playedShape;
+          return `<span class="ch" onclick="showChordDiagram('${esc(playedShape)}', '${esc(degreeLabel)}', ${capo})" title="Voir le diagramme">${esc(display)}</span>`;
         }
       }
 
@@ -1494,8 +1754,11 @@ function readHTML(L,s){
   document.documentElement.style.setProperty('--fs',FS+'px');
   const n=L.length,nx=L[V.i+1],secs=s.secs.filter(x=>x.t.trim());
   const bk=V.from==='edit'?`go('edit',V.r,'${s.id}')`:`go('songs')`;
+  const baseKey = s.key || detectKeyFromSong(s);
+  const capo = parseInt(s.capo) || 0;
+  
   return `<header><div class="hr"><button class="ic" onclick="${bk}" title="${V.from==='edit'?'Retour':'Fermer'}">${V.from==='edit'?I('chevLeft',20):I('x',18)}</button><h1>${V.i+1} / ${n}<small>${esc(s.title)}</small></h1><button class="ic" onclick="fz(-2)">A−</button><button class="ic" onclick="fz(2)">A+</button><button class="ic" onclick="go('edit',V.r,'${s.id}')" title="Modifier">${I('edit',18)}</button></div><div class="pg"><i style="width:${(V.i+1)/n*100}%"></i></div></header>
-  <div class="read" style="--dx:${V.dx||'0px'}"><h2>${esc(s.title)}</h2><div class="meta">${s.key?`<span class="chip big">Clé ${esc(s.key)}</span>`:''}${s.capo?`<span class="chip big">Capo ${esc(s.capo)}</span>`:''}${s.band?`<span>${esc(s.band)}</span>`:''}</div>
+  <div class="read" style="--dx:${V.dx||'0px'}"><h2>${esc(s.title)}</h2><div class="meta">${s.key?`<span class="chip big">Clé ${esc(s.key)}</span>`:''}${capo?`<span class="chip big capo-badge-chip" onclick="openCapoAdvisorModal()" title="Capo case ${capo} · Doigtés en ${getCapoKey(baseKey, capo)}">🎸 Capo ${capo} (${getCapoKey(baseKey, capo)})</span>`:''}${s.band?`<span>${esc(s.band)}</span>`:''}</div>
   ${readToolbarHTML(s)}
   ${secs.map((x,i)=>`<section class="rs" style="--c:${PAL[i%5]}"><b>${esc(x.n)}</b><pre>${chordsHTML(x.t, V.transpose||0, V.viewMode||'chords', s.key||'')}</pre></section>`).join('')||`<div class="empty"><div class="empty-ico">${I('music',26)}</div>Aucun accord renseigné.<br>Touche pour compléter cette chanson.</div>`}
   ${nx?`<div class="nxt" onclick="nav(1)"><span>Suivante</span><b>${esc(nx.title)}</b>${nx.key?`<span class="chip">${esc(nx.key)}</span>`:''}</div>`:''}</div>
