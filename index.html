@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Accordo</title>
-<meta name="description" content="Accordo - Application PWA de répétitions musicales, grilles d'accords et paroles hors-ligne">
+<title>Accordo - Carnet d'accords & Répétition</title>
+<meta name="description" content="Accordo - Carnet d'accords intelligent pour musiciens : reconnaissance des chiffres romains (degrés harmoniques), transposition, diagrammes guitare, métronome et défilement automatique.">
 <meta name="apple-mobile-web-app-title" content="Accordo">
 <meta name="application-name" content="Accordo">
 <meta name="theme-color" content="#0f1115">
@@ -141,6 +141,23 @@ body:has(:is(input,textarea):focus) .bar{display:none}
   .ch{color:#d64a00!important;font-weight:bold!important}
   .chip{border:1px solid #999!important;color:#000!important;background:none!important}
 }
+
+
+/* ===== Reconnaissance Chiffres Romains & Degrés Harmoniques ===== */
+.deg-toggle{display:inline-flex;background:var(--card2);border-radius:10px;padding:2px;gap:2px}
+.deg-btn{min-height:30px;padding:2px 10px;border-radius:8px;font-size:12px;font-weight:700;background:transparent;color:var(--mu)}
+.deg-btn.active{background:var(--ac);color:#1a0d00}
+.deg-sup{font-size:0.65em;font-weight:800;color:var(--ac);margin-left:2px;vertical-align:super;background:var(--ac2);padding:0 3px;border-radius:3px}
+.ch-roman{color:var(--wa)!important}
+.ch-both{display:inline-flex;align-items:baseline;gap:2px}
+.smart-tools{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.smart-tools button{font-size:12px;min-height:36px;padding:6px 12px;background:var(--card2);border:1px solid var(--bd);border-radius:10px;font-weight:700;display:inline-flex;align-items:center;gap:6px}
+.smart-tools button:hover,.smart-tools button:active{background:var(--ac2);color:var(--ac);border-color:rgba(255,138,61,0.4)}
+.key-preview{font-size:12px;color:var(--mu);background:var(--card2);padding:8px 12px;border-radius:10px;border:1px dashed var(--bd);margin-top:6px;overflow-x:auto;white-space:nowrap;line-height:1.4}
+.key-preview b{color:var(--ac)}
+.cr-tabs{display:flex;gap:6px;padding:2px 12px 6px;border-bottom:1px solid var(--bd);margin-bottom:4px;overflow-x:auto}
+.cr-tabs button{min-height:30px;padding:2px 10px;font-size:11px;font-weight:700;background:var(--card2);color:var(--mu);border-radius:8px;border:1px solid var(--bd)}
+.cr-tabs button.sel{background:var(--ac2);color:var(--ac);border-color:rgba(255,138,61,0.5)}
 
 /* ===== Suggestions d'accords ===== */
 .cp{position:fixed;left:0;right:0;bottom:var(--kb,0px);max-width:var(--w);margin:auto;z-index:15;background:var(--bg);border-top:1px solid var(--bd);padding:6px 0;display:grid;gap:4px;box-shadow:0 -6px 16px rgba(0,0,0,.25);grid-template-columns:minmax(0,1fr)}
@@ -347,10 +364,10 @@ function uiConfirm({ title, message, confirmText="Confirmer", isDanger=false, on
   m.querySelector("#dlg-ok").onclick=()=>{m.remove();onConfirm()};
 }
 
-let V={v:'reps',r:null,s:null,q:'',m:false,filter:'all'};
+let V={v:'reps',r:null,s:null,q:'',m:false,filter:'all',transpose:0,viewMode:localStorage.getItem('accordo-view-mode')||'chords',palMode:localStorage.getItem('accordo-pal-mode')||'chords'};
 const rep=()=>D.reps.find(r=>r.id===V.r);
 const sg=()=>rep().songs.find(s=>s.id===V.s);
-const go=(v,r=V.r,s=V.s)=>{if(WL){WL.release().catch(()=>{});WL=null}stopAutoScroll();stopMetronome();V={v,r,s,q:'',m:false};render();scrollTo(0,0)};
+const go=(v,r=V.r,s=V.s)=>{if(WL){WL.release().catch(()=>{});WL=null}stopAutoScroll();stopMetronome();V={v,r,s,q:'',m:false,filter:'all',transpose:0,viewMode:V.viewMode||'chords',palMode:V.palMode||'chords'};render();scrollTo(0,0)};
 const hit=(s,q)=>nrm([s.title,s.band,s.key,...s.secs.map(x=>x.t)].join(' ')).includes(q);
 
 /* ===== PWA Install Logic ===== */
@@ -486,7 +503,21 @@ function render(){
     <main>
       <div><label>Titre</label><input value="${esc(s.title)}" oninput="up('title',this.value)"></div>
       <div><label>Groupe</label><input value="${esc(s.band)}" oninput="up('band',this.value)"></div>
-      <div class="row"><div><label>Clé</label><input value="${esc(s.key)}" placeholder="D" oninput="up('key',this.value)"></div><div><label>Capo (case)</label><input value="${esc(s.capo)}" inputmode="numeric" placeholder="0" oninput="up('capo',this.value)"></div></div>
+      <div class="row">
+        <div>
+          <label style="display:flex;justify-content:space-between"><span>Clé</span><span style="color:var(--ac);cursor:pointer;font-weight:700" onclick="autoDetectKey()">🔍 Détecter clé</span></label>
+          <input value="${esc(s.key)}" placeholder="Ex: C, G, D, Bb, Am..." oninput="up('key',this.value);renderKeyPreview()">
+        </div>
+        <div>
+          <label>Capo (case)</label>
+          <input value="${esc(s.capo)}" inputmode="numeric" placeholder="0" oninput="up('capo',this.value)">
+        </div>
+      </div>
+      <div id="key-degrees-preview" class="key-preview">${getKeyDegreesPreview(s.key)}</div>
+      <div class="smart-tools">
+        <button onclick="convertSongChords('to_roman')" title="Convertir automatiquement tous les accords en chiffres romains (degrés)">🏛️ En chiffres romains (I, V, vi)</button>
+        <button onclick="convertSongChords('to_chords')" title="Résoudre les chiffres romains en vrais accords selon la clé">🎵 En accords réels (C, G, Am)</button>
+      </div>
       <div class="row">
         <div>
           <label style="display:flex;justify-content:space-between"><span>Tempo (BPM)</span><span style="color:var(--ac);cursor:pointer;font-weight:700" onclick="tapTempoCalc()">Tap Tempo 🥁</span></label>
@@ -501,7 +532,12 @@ function render(){
       <div class="quick">${['Instru','Couplet','Ref','Pont','Outro'].map(n=>`<button onclick="addSec('${n}')">${I('plus',14)} ${n}</button>`).join('')}</div>
     </main>
     <div class="bar"><button onclick="previewSong()">${I('eye',18)} Aperçu</button><button class="pri" onclick="go('songs')">Terminé</button></div>
-    <div class="cp" id="cp" hidden onmousedown="event.preventDefault()"><div class="cw"><button class="sep" onclick="addSep()" aria-label="Séparateur">–</button><div class="cr" id="crA"></div></div><div class="cr" id="crB"><span class="lb">Variantes</span><button onclick="modChord('M')">Maj</button><button onclick="modChord('m')">m</button><button onclick="modChord('7')">7</button><button onclick="modChord('maj7')">maj7</button><button onclick="modChord('sus2')">sus2</button><button onclick="modChord('sus4')">sus4</button><button onclick="delChord()" aria-label="Effacer">${I('backspace',16)}</button><button onclick="addNl()" aria-label="Nouvelle ligne">${I('enter',16)}</button></div><div class="cr" id="crC"></div></div>`;
+    <div class="cp" id="cp" hidden onmousedown="event.preventDefault()">
+  <div class="cr-tabs">
+    <button class="${(V.palMode||'chords')==='chords'?'sel':''}" onclick="setPalMode('chords')">Accords de la clé</button>
+    <button class="${V.palMode==='roman'?'sel':''}" onclick="setPalMode('roman')">🏛️ Chiffres Romains (Degrés)</button>
+  </div>
+  <div class="cw"><button class="sep" onclick="addSep()" aria-label="Séparateur">–</button><div class="cr" id="crA"></div></div><div class="cr" id="crB"><span class="lb">Variantes</span><button onclick="modChord('M')">Maj</button><button onclick="modChord('m')">m</button><button onclick="modChord('7')">7</button><button onclick="modChord('maj7')">maj7</button><button onclick="modChord('sus2')">sus2</button><button onclick="modChord('sus4')">sus4</button><button onclick="delChord()" aria-label="Effacer">${I('backspace',16)}</button><button onclick="addNl()" aria-label="Nouvelle ligne">${I('enter',16)}</button></div><div class="cr" id="crC"></div></div>`;
   }else if(V.v==='read'){
     const L=rep().songs,s=L[V.i];
     if(!s){go('songs');return}
@@ -572,9 +608,9 @@ function delRep(id){
   const i=D.reps.findIndex(r=>r.id===id),r=D.reps.splice(i,1)[0];save();render();
   toast(`« ${r.name} » supprimée`,()=>{D.reps.splice(i,0,r);save();render()});
 }
-function startRead(){const L=rep().songs;if(!L.length)return;const i=L.findIndex(s=>!s.done);V={v:'read',r:V.r,s:null,i:i<0?0:i,q:'',m:false,dx:'0px'};try{navigator.wakeLock.request('screen').then(l=>{WL=l}).catch(()=>{})}catch(e){}render();scrollTo(0,0)}
-function previewSong(){const L=rep().songs,i=L.findIndex(x=>x.id===V.s);if(i<0)return;V={v:'read',r:V.r,s:V.s,i,q:'',m:false,dx:'0px',from:'edit'};try{navigator.wakeLock.request('screen').then(l=>{WL=l}).catch(()=>{})}catch(e){}render();scrollTo(0,0)}
-function nav(d){const n=V.i+d,L=rep().songs;if(n<0||n>=L.length)return;V.i=n;V.dx=d>0?'28px':'-28px';render();scrollTo(0,0)}
+function startRead(){const L=rep().songs;if(!L.length)return;const i=L.findIndex(s=>!s.done);V={v:'read',r:V.r,s:null,i:i<0?0:i,q:'',m:false,dx:'0px',transpose:0,viewMode:V.viewMode||'chords',palMode:V.palMode||'chords'};try{navigator.wakeLock.request('screen').then(l=>{WL=l}).catch(()=>{})}catch(e){}render();scrollTo(0,0)}
+function previewSong(){const L=rep().songs,i=L.findIndex(x=>x.id===V.s);if(i<0)return;V={v:'read',r:V.r,s:V.s,i,q:'',m:false,dx:'0px',from:'edit',transpose:0,viewMode:V.viewMode||'chords',palMode:V.palMode||'chords'};try{navigator.wakeLock.request('screen').then(l=>{WL=l}).catch(()=>{})}catch(e){}render();scrollTo(0,0)}
+function nav(d){const n=V.i+d,L=rep().songs;if(n<0||n>=L.length)return;V.i=n;V.dx=d>0?'28px':'-28px';V.transpose=0;render();scrollTo(0,0)}
 
 function exportFile(){
   const blob=new Blob([JSON.stringify(D,null,2)],{type:'application/json'});
@@ -619,6 +655,358 @@ function backup(){
 
 
 
+
+
+/* ===== Moteur Théorie Musicale & Reconnaissance Chiffres Romains ===== */
+const ROMAN_MAP = { 'i': 1, 'ii': 2, 'iii': 3, 'iv': 4, 'v': 5, 'vi': 6, 'vii': 7 };
+const MAJOR_SCALE = [0, 2, 4, 5, 7, 9, 11];
+const MINOR_SCALE = [0, 2, 3, 5, 7, 8, 10];
+
+const ROMAN_REGEX = /^([b#♯♭]?)(VII|VI|V|IV|III|II|I|vii|vi|v|iv|iii|ii|i)(°|o|ø|dim|m|maj|M)?(maj7|M7|7|sus2|sus4|add9|9|6|m7|aug|\+)?(?:\/([b#♯♭]?[A-Za-z0-9°]+))?$/;
+
+function isRomanNumeral(tok){
+  if(!tok) return false;
+  const clean = tok.replace(/^[\[\(]/, '').replace(/[\]\),:;.]$/, '');
+  return ROMAN_REGEX.test(clean);
+}
+
+function parseRomanToken(tok){
+  if(!tok) return null;
+  const clean = tok.replace(/^[\[\(]/, '').replace(/[\]\),:;.]$/, '');
+  const m = ROMAN_REGEX.exec(clean);
+  if(!m) return null;
+  const acc = m[1] === '♯' ? '#' : m[1] === '♭' ? 'b' : m[1];
+  const numStr = m[2];
+  const isLower = numStr === numStr.toLowerCase();
+  const degree = ROMAN_MAP[numStr.toLowerCase()];
+  const rawQuality = m[3] || '';
+  const ext = m[4] || '';
+  const slash = m[5] || '';
+  return { acc, numStr, degree, isLower, rawQuality, ext, slash, original: tok };
+}
+
+function romanToChord(tok, keyStr='C'){
+  const k = parseKey(keyStr) || { root: 'C', minor: false, flat: false, pc: 0 };
+  const r = parseRomanToken(tok);
+  if(!r) return tok;
+
+  const scale = k.minor ? MINOR_SCALE : MAJOR_SCALE;
+  let semitones = scale[r.degree - 1];
+
+  if(r.acc === '#') semitones += 1;
+  else if(r.acc === 'b') semitones -= 1;
+
+  // Secondary dominant or target degree, e.g. V/V or V7/vi
+  if(r.slash && (r.degree === 5 || r.degree === 7 || r.degree === 2) && ROMAN_MAP[r.slash.toLowerCase()]){
+    const targetDegree = ROMAN_MAP[r.slash.toLowerCase()];
+    const targetSemi = scale[targetDegree - 1];
+    const targetRootPc = (k.pc + targetSemi + 120) % 12;
+    const rootPc = (targetRootPc + semitones + 120) % 12;
+    const names = (k.flat || r.acc === 'b') ? FL : SH;
+    const rootName = names[rootPc];
+    let qual = '';
+    if(r.rawQuality === '°' || r.rawQuality === 'o' || r.rawQuality === 'dim') qual = 'dim';
+    else if(r.isLower || r.rawQuality === 'm') qual = 'm';
+    return rootName + qual + r.ext;
+  }
+
+  const rootPc = (k.pc + semitones + 120) % 12;
+  const names = (k.flat || r.acc === 'b') ? FL : SH;
+  const rootName = names[rootPc];
+
+  let qual = '';
+  if(r.rawQuality === '°' || r.rawQuality === 'o' || r.rawQuality === 'dim') qual = 'dim';
+  else if(r.isLower || r.rawQuality === 'm') qual = 'm';
+
+  let ext = r.ext;
+  let bass = '';
+  if(r.slash){
+    if(r.slash === '3'){
+      const thirdPc = (rootPc + (qual === 'm' || qual === 'dim' ? 3 : 4)) % 12;
+      bass = '/' + names[thirdPc];
+    } else if(r.slash === '5'){
+      const fifthPc = (rootPc + (qual === 'dim' ? 6 : 7)) % 12;
+      bass = '/' + names[fifthPc];
+    } else if(r.slash === '7' || r.slash === 'b7'){
+      const sevPc = (rootPc + 10) % 12;
+      bass = '/' + names[sevPc];
+    } else if(/^[A-G][#b]?$/.test(r.slash)){
+      bass = '/' + r.slash;
+    } else if(ROMAN_MAP[r.slash.toLowerCase()]){
+      const sDegree = ROMAN_MAP[r.slash.toLowerCase()];
+      const sSemi = scale[sDegree - 1];
+      const sPc = (k.pc + sSemi + 120) % 12;
+      bass = '/' + names[sPc];
+    }
+  }
+
+  return rootName + qual + ext + bass;
+}
+
+const MAJOR_DEGREE_TABLE = [
+  { roman: 'I', semi: 0 },
+  { roman: 'bII', semi: 1 },
+  { roman: 'ii', semi: 2 },
+  { roman: 'bIII', semi: 3 },
+  { roman: 'iii', semi: 4 },
+  { roman: 'IV', semi: 5 },
+  { roman: '#IV', semi: 6 },
+  { roman: 'V', semi: 7 },
+  { roman: 'bVI', semi: 8 },
+  { roman: 'vi', semi: 9 },
+  { roman: 'bVII', semi: 10 },
+  { roman: 'vii°', semi: 11 }
+];
+
+const MINOR_DEGREE_TABLE = [
+  { roman: 'i', semi: 0 },
+  { roman: 'bII', semi: 1 },
+  { roman: 'ii°', semi: 2 },
+  { roman: 'III', semi: 3 },
+  { roman: 'iv', semi: 5 },
+  { roman: 'v', semi: 7 },
+  { roman: 'VI', semi: 8 },
+  { roman: 'VII', semi: 10 },
+  { roman: 'vii°', semi: 11 }
+];
+
+function chordToRoman(chordStr, keyStr='C'){
+  const c = parseChord(chordStr);
+  if(!c) return chordStr;
+  const k = parseKey(keyStr) || { root: 'C', minor: false, flat: false, pc: 0 };
+  const chordPc = pcOf(c.r);
+  const semi = (chordPc - k.pc + 120) % 12;
+
+  const table = k.minor ? MINOR_DEGREE_TABLE : MAJOR_DEGREE_TABLE;
+  let entry = table.find(e => e.semi === semi) || MAJOR_DEGREE_TABLE[semi];
+
+  let baseRoman = entry.roman;
+
+  const isMinorChord = c.q === 'm';
+  const isDimChord = c.q === 'dim';
+
+  if(isDimChord){
+    baseRoman = baseRoman.replace('°', '') + '°';
+  } else if(isMinorChord){
+    if(baseRoman.startsWith('b') || baseRoman.startsWith('#')){
+      const acc = baseRoman.slice(0, 1);
+      baseRoman = acc + baseRoman.slice(1).toLowerCase();
+    } else {
+      baseRoman = baseRoman.toLowerCase().replace('°', '');
+    }
+  } else {
+    if(baseRoman.startsWith('b') || baseRoman.startsWith('#')){
+      const acc = baseRoman.slice(0, 1);
+      baseRoman = acc + baseRoman.slice(1).toUpperCase().replace('°', '');
+    } else {
+      baseRoman = baseRoman.toUpperCase().replace('°', '');
+    }
+  }
+
+  let ext = c.s || c.u || '';
+  let bass = '';
+  if(c.b){
+    const bassPc = pcOf(c.b);
+    const bassSemi = (bassPc - k.pc + 120) % 12;
+    const bassEntry = table.find(e => e.semi === bassSemi) || MAJOR_DEGREE_TABLE[bassSemi];
+    bass = '/' + bassEntry.roman.replace('°','');
+  }
+
+  return baseRoman + ext + bass;
+}
+
+function detectKeyFromChords(chordsList){
+  if(!chordsList || !chordsList.length) return 'C';
+  const valid = chordsList.map(c => parseChord(c)).filter(Boolean);
+  if(!valid.length) return 'C';
+
+  const majorDiatonic = [
+    { s: 0, m: false, w: 4.5 },
+    { s: 2, m: true,  w: 2.0 },
+    { s: 4, m: true,  w: 2.0 },
+    { s: 5, m: false, w: 3.5 },
+    { s: 7, m: false, w: 4.0 },
+    { s: 9, m: true,  w: 3.0 },
+    { s: 11, m: true, w: 1.0 }
+  ];
+
+  const minorDiatonic = [
+    { s: 0, m: true,  w: 4.5 },
+    { s: 2, m: true,  w: 1.0 },
+    { s: 3, m: false, w: 2.5 },
+    { s: 5, m: true,  w: 3.5 },
+    { s: 7, m: true,  w: 3.0 },
+    { s: 7, m: false, w: 3.5 },
+    { s: 8, m: false, w: 3.0 },
+    { s: 10, m: false, w: 3.0 }
+  ];
+
+  const candidates = [];
+  const testRoots = [
+    { r: 'C', pc: 0 }, { r: 'G', pc: 7 }, { r: 'D', pc: 2 }, { r: 'A', pc: 9 },
+    { r: 'E', pc: 4 }, { r: 'B', pc: 11 }, { r: 'F#', pc: 6 }, { r: 'Db', pc: 1 },
+    { r: 'Ab', pc: 8 }, { r: 'Eb', pc: 3 }, { r: 'Bb', pc: 10 }, { r: 'F', pc: 5 }
+  ];
+
+  for(const isMinor of [false, true]){
+    const diatonic = isMinor ? minorDiatonic : majorDiatonic;
+    for(const root of testRoots){
+      let score = 0;
+      valid.forEach((c, idx) => {
+        const chordPc = pcOf(c.r);
+        const diff = (chordPc - root.pc + 120) % 12;
+        const isMin = c.q === 'm';
+        const match = diatonic.find(d => d.s === diff && (d.m === isMin || d.s === 7));
+        if(match){
+          let chordWeight = match.w;
+          if(idx === 0) chordWeight *= 1.4;
+          if(idx === valid.length - 1) chordWeight *= 1.3;
+          score += chordWeight;
+        } else {
+          score -= 1.0;
+        }
+      });
+      candidates.push({ key: root.r + (isMinor ? 'm' : ''), score });
+    }
+  }
+
+  candidates.sort((a,b) => b.score - a.score);
+  return candidates[0] ? candidates[0].key : 'C';
+}
+
+function detectKeyFromSong(s){
+  if(!s || !s.secs) return 'C';
+  const chords = [];
+  s.secs.forEach(sec => {
+    (sec.t || '').split(/\s+/).forEach(w => {
+      const clean = w.replace(/^[\(\[]/, '').replace(/[\)\]]$/, '');
+      if(parseChord(clean)) chords.push(clean);
+    });
+  });
+  return chords.length ? detectKeyFromChords(chords) : 'C';
+}
+
+function convertSectionText(text, targetMode, keyStr='C'){
+  return (text || '').split('\n').map(line => {
+    return line.split(/(\s+|[-–])/).map(w => {
+      if(!w || !w.trim() || w === '-' || w === '–') return w;
+      if(targetMode === 'to_roman'){
+        if(parseChord(w)){
+          return chordToRoman(w, keyStr);
+        }
+      } else if(targetMode === 'to_chords'){
+        if(isRomanNumeral(w)){
+          return romanToChord(w, keyStr);
+        }
+      }
+      return w;
+    }).join('');
+  }).join('\n');
+}
+
+function convertSongChords(targetMode){
+  const s = sg();
+  if(!s) return;
+  if(!s.key){
+    const detected = detectKeyFromSong(s);
+    s.key = detected;
+    up('key', detected);
+  }
+  const oldSecs = JSON.parse(JSON.stringify(s.secs));
+  s.secs.forEach(sec => {
+    sec.t = convertSectionText(sec.t, targetMode, s.key);
+  });
+  save();
+  render();
+  const label = targetMode === 'to_roman' ? 'Accords convertis en chiffres romains (degrés)' : 'Chiffres romains résolus en accords réels';
+  toast(label + ' ✓', () => {
+    s.secs = oldSecs;
+    save();
+    render();
+  });
+}
+
+function autoDetectKey(){
+  const s = sg();
+  if(!s) return;
+  const detected = detectKeyFromSong(s);
+  s.key = detected;
+  up('key', detected);
+  const inp = document.querySelector('input[placeholder="D"], input[placeholder*="Ex: C"]');
+  if(inp) inp.value = detected;
+  renderKeyPreview();
+  toast('Tonalité détectée : ' + detected + ' ✓');
+}
+
+function getKeyDegreesPreview(keyStr){
+  const k = parseKey(keyStr);
+  if(!k) return '<span style="opacity:0.7">Renseigne une clé (ex: C, G, D, Bb, Am) pour voir les degrés correspondants</span>';
+  const nm = k.flat ? FL : SH;
+  const iv = k.minor ? [0,2,3,5,7,8,10] : [0,2,4,5,7,9,11];
+  const q = k.minor ? ['m','dim','','m','m','',''] : ['','m','m','','','m','dim'];
+  const ro = k.minor ? ['i','ii°','III','iv','v','VI','VII'] : ['I','ii','iii','IV','V','vi','vii°'];
+  
+  const degreesHtml = ro.map((r, i) => {
+    const chord = nm[(k.pc + iv[i]) % 12] + q[i];
+    return `<span><b>${r}</b>: ${chord}</span>`;
+  }).join(' · ');
+
+  return `<b>Clé de ${esc(k.root + (k.minor ? 'm' : ''))} :</b> ${degreesHtml}`;
+}
+
+function renderKeyPreview(){
+  const p = document.getElementById('key-degrees-preview');
+  const s = sg();
+  if(p && s) p.innerHTML = getKeyDegreesPreview(s.key);
+}
+
+function setViewMode(m){
+  V.viewMode = m;
+  try { localStorage.setItem('accordo-view-mode', m); } catch(e){}
+  render();
+}
+
+function setPalMode(m){
+  V.palMode = m;
+  try { localStorage.setItem('accordo-pal-mode', m); } catch(e){}
+  refreshChords();
+}
+
+function playChordPreview(chordStr){
+  try {
+    if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if(audioCtx.state === 'suspended') audioCtx.resume();
+    const c = parseChord(chordStr);
+    if(!c) return;
+    const rootPc = pcOf(c.r);
+    const baseMidi = 48 + rootPc;
+    const isMin = c.q === 'm';
+    const isDim = c.q === 'dim';
+    const thirdOffset = isMin || isDim ? 3 : 4;
+    const fifthOffset = isDim ? 6 : 7;
+    const notes = [baseMidi, baseMidi + thirdOffset, baseMidi + fifthOffset];
+    if(c.s === '7') notes.push(baseMidi + 10);
+    else if(c.s === 'maj7') notes.push(baseMidi + 11);
+    else if(c.u === 'sus4') notes[1] = baseMidi + 5;
+    else if(c.u === 'sus2') notes[1] = baseMidi + 2;
+
+    notes.forEach((midi, idx) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      const freq = 440 * Math.pow(2, (midi - 69) / 12);
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      const startTime = audioCtx.currentTime + idx * 0.04;
+      gain.gain.setValueAtTime(0, startTime);
+      gain.gain.linearRampToValueAtTime(0.2, startTime + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.9);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(startTime);
+      osc.stop(startTime + 0.95);
+    });
+  } catch(e){}
+}
 
 /* ===== Suggestions d'accords ===== */
 function transposeNote(n, semi, preferFlat=false){
@@ -893,29 +1281,46 @@ function renderFretboardSVG(chordStr, shape){
   return svg;
 }
 
-function showChordDiagram(chordStr){
+function showChordDiagram(chordStr, degreeLabel=''){
+  const L = rep() ? rep().songs : [];
+  const s = L[V.i] || (typeof sg === 'function' && sg ? sg() : null);
+  const baseKey = s && s.key ? s.key : (s ? detectKeyFromSong(s) : 'C');
+  const curKey = (V.transpose) ? transposeKey(baseKey, V.transpose) : baseKey;
   const shape = getChordShape(chordStr);
   const m = document.createElement('div');
   m.className = 'modal dlg-modal';
+  
+  let degBanner = '';
+  if(degreeLabel){
+    degBanner = `<div style="background:var(--card2);border:1px solid var(--bd);border-radius:12px;padding:8px 12px;margin:10px 0;font-size:13px;display:flex;align-items:center;gap:10px">
+      <span style="background:var(--ac2);color:var(--ac);padding:3px 8px;border-radius:6px;font-weight:800;font-size:13px">${esc(degreeLabel)}</span>
+      <span>Degré harmonique en tonalité de <b>${esc(curKey)}</b> = Accord de <b>${esc(chordStr)}</b></span>
+    </div>`;
+  }
+  
   m.innerHTML = `<div>
     <div style="display:flex;justify-content:space-between;align-items:center">
-      <div>
+      <div style="display:flex;align-items:center;gap:8px">
         <b style="font-size:22px;color:var(--ac)">${esc(chordStr)}</b>
-        <span style="color:var(--mu);font-size:13px;margin-left:8px">Position Guitare</span>
+        ${degreeLabel ? `<span style="background:var(--ac2);color:var(--ac);font-size:13px;font-weight:700;padding:2px 8px;border-radius:6px">Degré ${esc(degreeLabel)}</span>` : ''}
+        <span style="color:var(--mu);font-size:13px">Position Guitare</span>
       </div>
       <button class="ic" onclick="this.closest('.modal').remove()">${I('x', 18)}</button>
     </div>
+    ${degBanner}
     <div style="background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:16px 8px;display:flex;flex-direction:column;align-items:center">
-      ${shape ? renderFretboardSVG(chordStr, shape) : '<div style="color:var(--mu);padding:20px">Position personnalisée</div>'}
+      ${shape ? renderFretboardSVG(chordStr, shape) : '<div style="color:var(--mu);padding:20px;text-align:center">Position personnalisée ou accord d\'extension.<br><small style="opacity:0.7">Fondamentale : ' + esc(chordStr) + '</small></div>'}
       <div style="display:flex;justify-content:space-between;width:150px;margin-top:6px;font-size:11px;font-weight:700;color:var(--mu)">
         <span>E</span><span>A</span><span>D</span><span>G</span><span>B</span><span>e</span>
       </div>
     </div>
-    <button class="pri" onclick="this.closest('.modal').remove()">Fermer</button>
+    <div class="row">
+      <button onclick="playChordPreview('${esc(chordStr)}')">${I('volume', 16)} Écouter</button>
+      <button class="pri" onclick="this.closest('.modal').remove()">Fermer</button>
+    </div>
   </div>`;
   document.body.appendChild(m);
 }
-
 const $=s=>document.querySelector(s);
 const SH=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'],FL=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
 const FM=['F','Bb','Eb','Ab','Db','Gb'],FN=['D','G','C','F','Bb','Eb'];
@@ -935,11 +1340,21 @@ function posPanel(){const vv=window.visualViewport;document.documentElement.styl
 function refreshChords(){
   const A=$('#crA');if(!A||V.v!=='edit')return;
   const s=sg(),K=parseKey(s&&s.key);KF=K?K.flat:false;
-  if(!K){A.innerHTML=`<span class="lb">${s&&s.key?'Clé non reconnue':'Renseigne la clé'} (ex : D, Bb, F#m)</span>`;return}
+  if(!K){A.innerHTML=`<span class="lb">${s&&s.key?'Clé non reconnue':'Renseigne la clé'} (ex : C, G, D, Bb, F#m)</span>`;return}
   const nm=K.flat?FL:SH,iv=K.minor?[0,2,3,5,7,8,10]:[0,2,4,5,7,9,11],
     q=K.minor?['m','dim','','m','m','','']:['','m','m','','','m','dim'],
     ro=K.minor?['i','ii°','III','iv','v','VI','VII']:['I','ii','iii','IV','V','vi','vii°'];
-  A.innerHTML=`<span class="lb">${esc(K.root+(K.minor?'m':''))}</span>`+iv.map((x,i)=>{const c=nm[(K.pc+x)%12]+q[i];return `<button class="cc" onclick="addChord('${c}')">${c}<small>${ro[i]}</small></button>`}).join('');
+  
+  if(V.palMode === 'roman'){
+    const extraRo = K.minor ? ['V','bVII','iv','i7','V7','sus4'] : ['bVII','V7','V/V','bVI','bIII','iv','sus4'];
+    const allRo = [...ro, ...extraRo];
+    A.innerHTML=`<span class="lb">Degrés (${esc(K.root+(K.minor?'m':''))})</span>` + allRo.map(r => {
+      const concrete = romanToChord(r, s.key);
+      return `<button class="cc" onclick="addChord('${r}')">${r}<small>${concrete}</small></button>`;
+    }).join('');
+  } else {
+    A.innerHTML=`<span class="lb">${esc(K.root+(K.minor?'m':''))}</span>`+iv.map((x,i)=>{const c=nm[(K.pc+x)%12]+q[i];return `<button class="cc" onclick="addChord('${c}')">${c}<small>${ro[i]}</small></button>`}).join('');
+  }
 }
 function refreshInv(){
   const C=$('#crC');if(!C)return;
@@ -982,28 +1397,107 @@ function addNl(){
 let WL=null,FS=22;
 try{FS=+localStorage.getItem('accordo-fs')||22}catch(e){}
 const PAL=['var(--ac)','var(--ok)','var(--wa)','#6ea8ff','#c78bff'];
-function chordsHTML(t, semi=0){
-  const L = rep() ? rep().songs : [];
-  const s = L[V.i] || (sg ? sg() : null);
-  const K = s && s.key ? parseKey(s.key) : null;
-  const preferFlat = K ? K.flat : false;
-  return t.split('\n').map(l=>l.split(/(\s+)/).map(w=>{
-    if(!w.trim())return w;
-    if(w==='-'||w==='–')return '<span class="sp">–</span>';
-    if(parseChord(w)){
-      const ch = semi ? transposeChordStr(w, semi, preferFlat) : w;
-      return `<span class="ch" onclick="showChordDiagram('${esc(ch)}')" title="Voir le diagramme d'accord">${esc(ch)}</span>`;
-    }
-    return esc(w);
-  }).join('')).join('\n');
+function readToolbarHTML(s){
+  const trans = V.transpose || 0;
+  const transLabel = trans === 0 ? '0' : (trans > 0 ? `+${trans}` : `${trans}`);
+  const baseKey = s.key || detectKeyFromSong(s);
+  const curKey = trans ? transposeKey(baseKey, trans) : baseKey;
+  const vm = V.viewMode || 'chords';
+  
+  return `<div class="read-toolbar">
+    <div class="tool-group">
+      <span class="tool-label">Mode :</span>
+      <div class="deg-toggle">
+        <button class="deg-btn ${vm==='chords'?'active':''}" onclick="setViewMode('chords')" title="Afficher les accords réels (ex: C, G, Am)">Accords</button>
+        <button class="deg-btn ${vm==='degrees'?'active':''}" onclick="setViewMode('degrees')" title="Afficher les chiffres romains (ex: I, V, vi)">Degrés (I)</button>
+        <button class="deg-btn ${vm==='both'?'active':''}" onclick="setViewMode('both')" title="Afficher accords + degrés en simultané">Mixte</button>
+      </div>
+    </div>
+    <div class="tool-group">
+      <span class="tool-label">Tonalité :</span>
+      <div class="trans-box">
+        <button class="tb-btn" onclick="shiftTranspose(-1)" title="Descendre d'un demi-ton">♭</button>
+        <button class="tb-val ${trans!==0?'active':''}" onclick="shiftTranspose(0)" title="Réinitialiser la tonalité">${esc(curKey || '—')}${trans!==0?` (${transLabel})`:''}</button>
+        <button class="tb-btn" onclick="shiftTranspose(1)" title="Monter d'un demi-ton">♯</button>
+      </div>
+    </div>
+    <div class="tool-group">
+      <div class="scroll-box">
+        <button id="scroll-toggle-btn" class="scroll-btn ${scrollTimer?'active':''}" onclick="toggleAutoScroll()">${scrollTimer?I('pause',14)+' Pause':I('play',14)+' Défiler'}</button>
+        <button class="tb-btn" onclick="adjustScrollSpeed(-1)" title="Ralentir">−</button>
+        <span id="scroll-spd-val" class="scroll-speed">x${scrollSpeed}</span>
+        <button class="tb-btn" onclick="adjustScrollSpeed(1)" title="Accélérer">+</button>
+      </div>
+    </div>
+    ${s.bpm ? `
+    <div class="tool-group">
+      <div class="metro-box">
+        <button id="metro-toggle-btn" class="scroll-btn ${metroTimer?'active':''}" onclick="toggleMetronome()">${metroTimer?I('pause',12)+' Arrêt':I('play',12)+' '+esc(s.bpm)+' BPM'}</button>
+        <span id="metro-dot" class="metro-dot"></span>
+        <button id="metro-snd-btn" class="tb-btn" onclick="toggleMetroSound()" title="${metroAudio?'Couper son':'Activer son'}">${metroAudio?I('volume',14):I('mute',14)}</button>
+      </div>
+    </div>` : ''}
+  </div>`;
 }
+
+function chordsHTML(t, semi=0, viewMode='chords', songKey=''){
+  const L = rep() ? rep().songs : [];
+  const s = L[V.i] || (typeof sg === 'function' && sg ? sg() : null);
+  const baseKey = songKey || (s && s.key ? s.key : (s ? detectKeyFromSong(s) : 'C'));
+  const effectiveKey = semi ? transposeKey(baseKey, semi) : baseKey;
+  const K = parseKey(effectiveKey);
+  const preferFlat = K ? K.flat : false;
+  const vm = viewMode || V.viewMode || 'chords';
+
+  return (t || '').split('\n').map(l => {
+    return l.split(/(\s+)/).map(w => {
+      if(!w.trim()) return w;
+      if(w === '-' || w === '–') return '<span class="sp">–</span>';
+
+      const clean = w.replace(/^[\[\(]/, '').replace(/[\]\),:;.]$/, '');
+
+      // 1. Chiffre romain
+      if(isRomanNumeral(clean)){
+        const baseChord = romanToChord(clean, effectiveKey);
+        const resolvedChord = semi ? transposeChordStr(baseChord, semi, preferFlat) : baseChord;
+        const degreeLabel = clean;
+
+        if(vm === 'degrees'){
+          return `<span class="ch ch-roman" onclick="showChordDiagram('${esc(resolvedChord)}', '${esc(degreeLabel)}')" title="Degré ${esc(degreeLabel)} (${esc(resolvedChord)})">${esc(clean)}</span>`;
+        } else if(vm === 'both'){
+          return `<span class="ch ch-both" onclick="showChordDiagram('${esc(resolvedChord)}', '${esc(degreeLabel)}')" title="Accord ${esc(resolvedChord)} · Degré ${esc(degreeLabel)}">${esc(resolvedChord)}<sup class="deg-sup">${esc(clean)}</sup></span>`;
+        } else {
+          return `<span class="ch" onclick="showChordDiagram('${esc(resolvedChord)}', '${esc(degreeLabel)}')" title="Accord ${esc(resolvedChord)} (issu du degré ${esc(degreeLabel)})">${esc(resolvedChord)}</span>`;
+        }
+      }
+
+      // 2. Accord standard
+      if(parseChord(clean)){
+        const transposed = semi ? transposeChordStr(clean, semi, preferFlat) : clean;
+        const degreeLabel = chordToRoman(transposed, effectiveKey);
+
+        if(vm === 'degrees'){
+          return `<span class="ch ch-roman" onclick="showChordDiagram('${esc(transposed)}', '${esc(degreeLabel)}')" title="Degré ${esc(degreeLabel)} (${esc(transposed)})">${esc(degreeLabel)}</span>`;
+        } else if(vm === 'both'){
+          return `<span class="ch ch-both" onclick="showChordDiagram('${esc(transposed)}', '${esc(degreeLabel)}')" title="Accord ${esc(transposed)} · Degré ${esc(degreeLabel)}">${esc(transposed)}<sup class="deg-sup">${esc(degreeLabel)}</sup></span>`;
+        } else {
+          return `<span class="ch" onclick="showChordDiagram('${esc(transposed)}', '${esc(degreeLabel)}')" title="Voir le diagramme d'accord">${esc(transposed)}</span>`;
+        }
+      }
+
+      return esc(w);
+    }).join('');
+  }).join('\n');
+}
+
 function readHTML(L,s){
   document.documentElement.style.setProperty('--fs',FS+'px');
   const n=L.length,nx=L[V.i+1],secs=s.secs.filter(x=>x.t.trim());
   const bk=V.from==='edit'?`go('edit',V.r,'${s.id}')`:`go('songs')`;
   return `<header><div class="hr"><button class="ic" onclick="${bk}" title="${V.from==='edit'?'Retour':'Fermer'}">${V.from==='edit'?I('chevLeft',20):I('x',18)}</button><h1>${V.i+1} / ${n}<small>${esc(s.title)}</small></h1><button class="ic" onclick="fz(-2)">A−</button><button class="ic" onclick="fz(2)">A+</button><button class="ic" onclick="go('edit',V.r,'${s.id}')" title="Modifier">${I('edit',18)}</button></div><div class="pg"><i style="width:${(V.i+1)/n*100}%"></i></div></header>
   <div class="read" style="--dx:${V.dx||'0px'}"><h2>${esc(s.title)}</h2><div class="meta">${s.key?`<span class="chip big">Clé ${esc(s.key)}</span>`:''}${s.capo?`<span class="chip big">Capo ${esc(s.capo)}</span>`:''}${s.band?`<span>${esc(s.band)}</span>`:''}</div>
-  ${secs.map((x,i)=>`<section class="rs" style="--c:${PAL[i%5]}"><b>${esc(x.n)}</b><pre>${chordsHTML(x.t)}</pre></section>`).join('')||`<div class="empty"><div class="empty-ico">${I('music',26)}</div>Aucun accord renseigné.<br>Touche pour compléter cette chanson.</div>`}
+  ${readToolbarHTML(s)}
+  ${secs.map((x,i)=>`<section class="rs" style="--c:${PAL[i%5]}"><b>${esc(x.n)}</b><pre>${chordsHTML(x.t, V.transpose||0, V.viewMode||'chords', s.key||'')}</pre></section>`).join('')||`<div class="empty"><div class="empty-ico">${I('music',26)}</div>Aucun accord renseigné.<br>Touche pour compléter cette chanson.</div>`}
   ${nx?`<div class="nxt" onclick="nav(1)"><span>Suivante</span><b>${esc(nx.title)}</b>${nx.key?`<span class="chip">${esc(nx.key)}</span>`:''}</div>`:''}</div>
   <div class="bar rb"><button class="ic2" onclick="nav(-1)" ${V.i?'':'disabled'} aria-label="Précédente">${I('chevLeft',22)}</button><button class="${s.done?'dn':''}" onclick="doneR()">${s.done?I('check',16)+' Fait':'Marquer fait'}</button><button class="pri" onclick="nav(1)" ${nx?'':'disabled'}>Suivante ${I('chevRight',18)}</button></div>`;
 }
