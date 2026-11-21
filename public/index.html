@@ -220,6 +220,8 @@ body.cp-on{padding-bottom:300px}
 .read .rs pre{font:600 var(--fs,22px)/1.7 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;margin:6px 0 0}
 .ch{color:var(--c);font-weight:800}
 .sp{color:var(--mu);font-weight:400}
+.ic-l{margin-right:5px;margin-top:-2px}
+.ic-r{margin-left:5px;margin-top:-2px}
 .mline{display:flex;flex-wrap:wrap;margin:4px 0}
 .mz{display:inline-block;padding:2px 12px;border-right:2px solid var(--mu);min-width:64px;white-space:nowrap}
 .mline .mz:first-child{border-left:2px solid var(--mu)}
@@ -241,6 +243,13 @@ svg{display:inline-block;vertical-align:middle;flex:none}
 <script>
 const I=(k,s=18,c='')=>{
   const p={
+    guitar:'<g transform="rotate(45 12 12)"><path d="M12 10V3.5"/><rect x="10.6" y="0.8" width="2.8" height="2.7" rx=".5"/><path d="M12 10c-2.6 0-3.4 2-3 3.4-2.3.9-2.9 3.2-2.4 5C7.2 21 9.4 22.5 12 22.5s4.8-1.5 5.4-4.1c.5-1.8-.1-4.1-2.4-5 .4-1.4-.4-3.4-3-3.4z"/><circle cx="12" cy="16.5" r="1.6"/></g>',
+    bulb:'<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
+    refresh:'<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>',
+    columns:'<line x1="3" y1="22" x2="21" y2="22"/><line x1="6" y1="18" x2="6" y2="11"/><line x1="10" y1="18" x2="10" y2="11"/><line x1="14" y1="18" x2="14" y2="11"/><line x1="18" y1="18" x2="18" y2="11"/><polygon points="12 2 20 7 4 7"/>',
+    metronome:'<path d="M8.5 3h7l3.5 18H5z"/><line x1="12" y1="17" x2="15.5" y2="7"/><line x1="8" y1="21" x2="16" y2="21"/><circle cx="14.2" cy="10.7" r="1.2"/>',
+    share:'<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/>',
+    arrowRight:'<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>',
     music:'<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
     settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
     check:'<polyline points="20 6 9 17 4 12"/>',
@@ -433,7 +442,7 @@ async function installPWA(){
 
 function showIOSModal(){
   const m=document.createElement('div');m.className='modal';
-  m.innerHTML=`<div><b style="font-size:18px;display:flex;align-items:center;gap:8px">${I('phone',22)} Installer sur iPhone / iPad</b><div style="color:var(--mu);line-height:1.5">Pour installer l'application Accordo en plein écran :</div><ol style="margin:0;padding-left:20px;display:grid;gap:8px;line-height:1.4"><li>Appuie sur le bouton <b>Partager</b> dans Safari (l'icône avec le carré et la flèche vers le haut ⬆️).</li><li>Fais défiler vers le bas et choisis <b>Sur l'écran d'accueil</b>.</li><li>Touche <b>Ajouter</b> en haut à droite.</li></ol><button class="pri" onclick="this.closest('.modal').remove()">Compris</button></div>`;
+  m.innerHTML=`<div><b style="font-size:18px;display:flex;align-items:center;gap:8px">${I('phone',22)} Installer sur iPhone / iPad</b><div style="color:var(--mu);line-height:1.5">Pour installer l'application Accordo en plein écran :</div><ol style="margin:0;padding-left:20px;display:grid;gap:8px;line-height:1.4"><li>Appuie sur le bouton <b>Partager</b> dans Safari (l'icône avec le carré et la flèche vers le haut ${I('share',14,'ic-l ic-r')}).</li><li>Fais défiler vers le bas et choisis <b>Sur l'écran d'accueil</b>.</li><li>Touche <b>Ajouter</b> en haut à droite.</li></ol><button class="pri" onclick="this.closest('.modal').remove()">Compris</button></div>`;
   document.body.appendChild(m);
 }
 
@@ -524,11 +533,11 @@ function render(){
       <div><label>Groupe</label><input value="${esc(s.band)}" oninput="up('band',this.value)"></div>
       <div class="row">
         <div>
-          <label style="display:flex;justify-content:space-between"><span>Clé réelle (sonore)</span><span style="color:var(--ac);cursor:pointer;font-weight:700" onclick="autoDetectKey()">🔍 Détecter</span></label>
+          <label style="display:flex;justify-content:space-between"><span>Clé réelle (sonore)</span><span style="color:var(--ac);cursor:pointer;font-weight:700" onclick="autoDetectKey()">${I('search',13,'ic-l')}Détecter</span></label>
           <input value="${esc(s.key)}" placeholder="Ex: C, G, D, Bb, Am..." oninput="up('key',this.value);renderKeyPreview()">
         </div>
         <div>
-          <label style="display:flex;justify-content:space-between"><span>Capo (case)</span><span style="color:var(--ac);cursor:pointer;font-weight:700" onclick="openCapoAdvisorModal()">💡 Optimiseur</span></label>
+          <label style="display:flex;justify-content:space-between"><span>Capo (case)</span><span style="color:var(--ac);cursor:pointer;font-weight:700" onclick="openCapoAdvisorModal()">${I('bulb',13,'ic-l')}Optimiseur</span></label>
           <input value="${esc(s.capo)}" inputmode="numeric" placeholder="0 = sans capo" oninput="up('capo',this.value);renderKeyPreview()">
         </div>
       </div>
@@ -541,22 +550,22 @@ function render(){
         </div>
         <div class="capo-info">
           ${parseInt(s.capo) > 0 ? `
-            🎸 Capo <b>${s.capo}</b> · Doigtés à jouer en : <b>${esc(getCapoKey(s.key||'C', s.capo))}</b>
-            <button class="capo-opt-btn" onclick="convertPartitionForCapo()" style="margin-left:6px" title="Adapter les accords écrits au capo">🔄 Adapter partition</button>
+            ${I('guitar',15,'ic-l')}Capo <b>${s.capo}</b> · Doigtés à jouer en : <b>${esc(getCapoKey(s.key||'C', s.capo))}</b>
+            <button class="capo-opt-btn" onclick="convertPartitionForCapo()" style="margin-left:6px" title="Adapter les accords écrits au capo">${I('refresh',13,'ic-l')}Adapter partition</button>
           ` : `
             <span>Manche standard.</span>
-            <button class="capo-opt-btn" onclick="openCapoAdvisorModal()" style="margin-left:6px">💡 Trouver le meilleur capo</button>
+            <button class="capo-opt-btn" onclick="openCapoAdvisorModal()" style="margin-left:6px">${I('bulb',13,'ic-l')}Trouver le meilleur capo</button>
           `}
         </div>
       </div>
       <div id="key-degrees-preview" class="key-preview">${getKeyDegreesPreview(s.key)}</div>
       <div class="smart-tools">
-        <button onclick="convertSongChords('to_roman')" title="Convertir automatiquement tous les accords en chiffres romains (degrés)">🏛️ En chiffres romains (I, V, vi)</button>
-        <button onclick="convertSongChords('to_chords')" title="Résoudre les chiffres romains en vrais accords selon la clé">🎵 En accords réels (C, G, Am)</button>
+        <button onclick="convertSongChords('to_roman')" title="Convertir automatiquement tous les accords en chiffres romains (degrés)">${I('columns',14,'ic-l')}En chiffres romains (I, V, vi)</button>
+        <button onclick="convertSongChords('to_chords')" title="Résoudre les chiffres romains en vrais accords selon la clé">${I('music',14,'ic-l')}En accords réels (C, G, Am)</button>
       </div>
       <div class="row">
         <div>
-          <label style="display:flex;justify-content:space-between"><span>Tempo (BPM)</span><span style="color:var(--ac);cursor:pointer;font-weight:700" onclick="tapTempoCalc()">Tap Tempo 🥁</span></label>
+          <label style="display:flex;justify-content:space-between"><span>Tempo (BPM)</span><span style="color:var(--ac);cursor:pointer;font-weight:700" onclick="tapTempoCalc()">Tap Tempo${I('metronome',14,'ic-r')}</span></label>
           <input id="bpm-input" value="${esc(s.bpm||'')}" inputmode="numeric" placeholder="Ex: 115" oninput="up('bpm',this.value)">
         </div>
         <div>
@@ -571,7 +580,7 @@ function render(){
     <div class="cp" id="cp" hidden onmousedown="event.preventDefault()">
   <div class="cr-tabs">
     <button class="${(V.palMode||'chords')==='chords'?'sel':''}" onclick="setPalMode('chords')">Accords de la clé</button>
-    <button class="${V.palMode==='roman'?'sel':''}" onclick="setPalMode('roman')">🏛️ Chiffres Romains (Degrés)</button>
+    <button class="${V.palMode==='roman'?'sel':''}" onclick="setPalMode('roman')">${I('columns',14,'ic-l')}Chiffres Romains (Degrés)</button>
   </div>
   <div class="cw"><button class="sep" onclick="addSep()" aria-label="Séparateur">–</button><button class="sep" onclick="addBar()" aria-label="Barre de mesure" title="Barre de mesure (touche 2 fois = double barre)">|</button><div class="cr" id="crA"></div></div><div class="cr" id="crB"><span class="lb">Variantes</span><button onclick="modChord('M')">Maj</button><button onclick="modChord('m')">m</button><button onclick="modChord('7')">7</button><button onclick="modChord('maj7')">maj7</button><button onclick="modChord('sus2')">sus2</button><button onclick="modChord('sus4')">sus4</button><button onclick="delChord()" aria-label="Effacer">${I('backspace',16)}</button><button onclick="addNl()" aria-label="Nouvelle ligne">${I('enter',16)}</button></div><div class="cr" id="crC"></div></div>`;
   }else if(V.v==='read'){
@@ -789,7 +798,7 @@ function openCapoAdvisorModal(){
   m.innerHTML = `<div>
     <div style="display:flex;justify-content:space-between;align-items:center">
       <div>
-        <b style="font-size:20px;display:flex;align-items:center;gap:6px">💡 Optimiseur de Capodastre</b>
+        <b style="font-size:20px;display:flex;align-items:center;gap:6px">${I('bulb',20)} Optimiseur de Capodastre</b>
         <span style="color:var(--mu);font-size:13px">Tonalité réelle de la chanson : <b>${esc(baseKey)}</b></span>
       </div>
       <button class="ic" onclick="this.closest('.modal').remove()">${I('x', 18)}</button>
@@ -1486,7 +1495,7 @@ function renderFretboardSVG(chordStr, shape, capoFret=0){
   frets.forEach((fVal, sIdx)=>{
     const x = startX + sIdx * stringSpacing;
     if(fVal === -1){
-      svg += `<text x="${x}" y="${startY-10}" font-size="13" font-weight="800" text-anchor="middle" fill="var(--dg)">✕</text>`;
+      svg += `<path d="M${x-3.5} ${startY-17.5}l7 7m0-7l-7 7" stroke="var(--dg)" stroke-width="2" stroke-linecap="round" fill="none"/>`;
     } else if(fVal === 0){
       svg += `<circle cx="${x}" cy="${startY-14}" r="4.5" stroke="var(--ok)" stroke-width="2" fill="none"/>`;
     } else {
@@ -1515,7 +1524,7 @@ function showChordDiagram(chordStr, degreeLabel='', capoFret=0){
     soundingChord = transposeChordStr(chordStr, capo);
     capoExplanation = `<div style="background:var(--card2);border:1px solid rgba(255,203,71,0.4);border-radius:12px;padding:8px 12px;margin:8px 0;font-size:13px;display:flex;align-items:center;gap:10px">
       <span style="background:var(--wa);color:#1a0d00;padding:2px 8px;border-radius:6px;font-weight:800;font-size:11px">CAPO ${capo}</span>
-      <span>Doigté guitare joué : <b>${esc(playedShape)}</b> ➔ Accord réel résonnant : <b style="color:var(--wa)">${esc(soundingChord)}</b></span>
+      <span>Doigté guitare joué : <b>${esc(playedShape)}</b> ${I('arrowRight',14,'ic-l ic-r')} Accord réel résonnant : <b style="color:var(--wa)">${esc(soundingChord)}</b></span>
     </div>`;
   }
 
@@ -1669,10 +1678,10 @@ function readToolbarHTML(s){
         <button class="deg-btn ${cv==='concert'?'active':''}" onclick="setCapoView('concert')" title="Accords réels résonnants (ex: Si♭ / Bb)">Son réel</button>
         <button class="deg-btn ${cv==='both'?'active':''}" onclick="setCapoView('both')" title="Doigtés + Accords réels simultanés">Mixte</button>
       </div>
-      <button class="tb-btn" onclick="openCapoAdvisorModal()" title="Optimiser ou changer de Capo">💡</button>
+      <button class="tb-btn" onclick="openCapoAdvisorModal()" title="Optimiser ou changer de Capo">${I('bulb',15)}</button>
     </div>` : `
     <div class="tool-group">
-      <button class="tb-btn" style="border:1px solid var(--bd);border-radius:8px;font-size:12px;display:inline-flex;align-items:center;gap:4px" onclick="openCapoAdvisorModal()" title="Calculer le meilleur capo pour cette chanson">🎸 Capo</button>
+      <button class="tb-btn" style="border:1px solid var(--bd);border-radius:8px;font-size:12px;display:inline-flex;align-items:center;gap:4px" onclick="openCapoAdvisorModal()" title="Calculer le meilleur capo pour cette chanson">${I('guitar',14)} Capo</button>
     </div>`}
 
     <!-- Transposition -->
@@ -1807,7 +1816,7 @@ function readHTML(L,s){
   const capo = parseInt(s.capo) || 0;
   
   return `<header><div class="hr"><button class="ic" onclick="${bk}" title="${V.from==='edit'?'Retour':'Fermer'}">${V.from==='edit'?I('chevLeft',20):I('x',18)}</button><h1>${V.i+1} / ${n}<small>${esc(s.title)}</small></h1><button class="ic" onclick="fz(-2)">A−</button><button class="ic" onclick="fz(2)">A+</button><button class="ic" onclick="go('edit',V.r,'${s.id}')" title="Modifier">${I('edit',18)}</button></div><div class="pg"><i style="width:${(V.i+1)/n*100}%"></i></div></header>
-  <div class="read" style="--dx:${V.dx||'0px'}"><h2>${esc(s.title)}</h2><div class="meta">${s.key?`<span class="chip big">Clé ${esc(s.key)}</span>`:''}${capo?`<span class="chip big capo-badge-chip" onclick="openCapoAdvisorModal()" title="Capo case ${capo} · Doigtés en ${getCapoKey(baseKey, capo)}">🎸 Capo ${capo} (${getCapoKey(baseKey, capo)})</span>`:''}${s.band?`<span>${esc(s.band)}</span>`:''}</div>
+  <div class="read" style="--dx:${V.dx||'0px'}"><h2>${esc(s.title)}</h2><div class="meta">${s.key?`<span class="chip big">Clé ${esc(s.key)}</span>`:''}${capo?`<span class="chip big capo-badge-chip" onclick="openCapoAdvisorModal()" title="Capo case ${capo} · Doigtés en ${getCapoKey(baseKey, capo)}">${I('guitar',15,'ic-l')}Capo ${capo} (${getCapoKey(baseKey, capo)})</span>`:''}${s.band?`<span>${esc(s.band)}</span>`:''}</div>
   ${readToolbarHTML(s)}
   ${secs.map((x,i)=>`<section class="rs" style="--c:${PAL[i%5]}"><b>${esc(x.n)}</b>${(V.measures!==false&&countMeasures(x.t))?`<span class="mcount">${countMeasures(x.t)} mesure${countMeasures(x.t)>1?'s':''}</span>`:''}<pre>${chordsHTML(x.t, V.transpose||0, V.viewMode||'chords', s.key||'')}</pre></section>`).join('')||`<div class="empty"><div class="empty-ico">${I('music',26)}</div>Aucun accord renseigné.<br>Touche pour compléter cette chanson.</div>`}
   ${nx?`<div class="nxt" onclick="nav(1)"><span>Suivante</span><b>${esc(nx.title)}</b>${nx.key?`<span class="chip">${esc(nx.key)}</span>`:''}</div>`:''}</div>
