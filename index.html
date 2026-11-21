@@ -139,6 +139,8 @@ body:has(:is(input,textarea):focus) .bar{display:none}
   .rs b{color:#000!important}
   .read .rs pre{color:#222!important;font-size:18px!important;line-height:1.6!important}
   .ch{color:#d64a00!important;font-weight:bold!important}
+  .mz{border-color:#555!important}
+  .mcount{color:#555!important}
   .chip{border:1px solid #999!important;color:#000!important;background:none!important}
 }
 
@@ -218,6 +220,12 @@ body.cp-on{padding-bottom:300px}
 .read .rs pre{font:600 var(--fs,22px)/1.7 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;margin:6px 0 0}
 .ch{color:var(--c);font-weight:800}
 .sp{color:var(--mu);font-weight:400}
+.mline{display:flex;flex-wrap:wrap;margin:4px 0}
+.mz{display:inline-block;padding:2px 12px;border-right:2px solid var(--mu);min-width:64px;white-space:nowrap}
+.mline .mz:first-child{border-left:2px solid var(--mu)}
+.mz.dl{border-left:5px double var(--mu)}
+.mz.dr{border-right:5px double var(--mu)}
+.mcount{margin-left:8px;color:var(--mu);font-size:11px;font-weight:600;text-transform:none;letter-spacing:0}
 .nxt{display:flex;align-items:center;gap:10px;background:var(--card2);border-radius:14px;padding:12px 14px;margin:6px 0 10px;cursor:pointer}
 .nxt span:first-child{color:var(--mu);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
 .nxt b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -556,7 +564,7 @@ function render(){
           <input value="${esc(s.timeSig||'4/4')}" placeholder="4/4, 6/8, 3/4" oninput="up('timeSig',this.value)">
         </div>
       </div>
-      ${s.secs.map((x,i)=>`<div class="sec"><div class="h"><input value="${esc(x.n)}" oninput="upSec(${i},'n',this.value)"><button class="ic dg" onclick="delSec(${i})" title="Supprimer la section">${I('x',16)}</button></div><textarea data-sec placeholder="Accords, notes…" oninput="upSec(${i},'t',this.value)">${esc(x.t)}</textarea></div>`).join('')}
+      ${s.secs.map((x,i)=>`<div class="sec"><div class="h"><input value="${esc(x.n)}" oninput="upSec(${i},'n',this.value)"><button class="ic dg" onclick="delSec(${i})" title="Supprimer la section">${I('x',16)}</button></div><textarea data-sec placeholder="Accords, notes… ( | = fin de mesure )" oninput="upSec(${i},'t',this.value)">${esc(x.t)}</textarea></div>`).join('')}
       <div class="quick">${['Instru','Couplet','Ref','Pont','Outro'].map(n=>`<button onclick="addSec('${n}')">${I('plus',14)} ${n}</button>`).join('')}</div>
     </main>
     <div class="bar"><button onclick="previewSong()">${I('eye',18)} Aperçu</button><button class="pri" onclick="go('songs')">Terminé</button></div>
@@ -565,7 +573,7 @@ function render(){
     <button class="${(V.palMode||'chords')==='chords'?'sel':''}" onclick="setPalMode('chords')">Accords de la clé</button>
     <button class="${V.palMode==='roman'?'sel':''}" onclick="setPalMode('roman')">🏛️ Chiffres Romains (Degrés)</button>
   </div>
-  <div class="cw"><button class="sep" onclick="addSep()" aria-label="Séparateur">–</button><div class="cr" id="crA"></div></div><div class="cr" id="crB"><span class="lb">Variantes</span><button onclick="modChord('M')">Maj</button><button onclick="modChord('m')">m</button><button onclick="modChord('7')">7</button><button onclick="modChord('maj7')">maj7</button><button onclick="modChord('sus2')">sus2</button><button onclick="modChord('sus4')">sus4</button><button onclick="delChord()" aria-label="Effacer">${I('backspace',16)}</button><button onclick="addNl()" aria-label="Nouvelle ligne">${I('enter',16)}</button></div><div class="cr" id="crC"></div></div>`;
+  <div class="cw"><button class="sep" onclick="addSep()" aria-label="Séparateur">–</button><button class="sep" onclick="addBar()" aria-label="Barre de mesure" title="Barre de mesure (touche 2 fois = double barre)">|</button><div class="cr" id="crA"></div></div><div class="cr" id="crB"><span class="lb">Variantes</span><button onclick="modChord('M')">Maj</button><button onclick="modChord('m')">m</button><button onclick="modChord('7')">7</button><button onclick="modChord('maj7')">maj7</button><button onclick="modChord('sus2')">sus2</button><button onclick="modChord('sus4')">sus4</button><button onclick="delChord()" aria-label="Effacer">${I('backspace',16)}</button><button onclick="addNl()" aria-label="Nouvelle ligne">${I('enter',16)}</button></div><div class="cr" id="crC"></div></div>`;
   }else if(V.v==='read'){
     const L=rep().songs,s=L[V.i];
     if(!s){go('songs');return}
@@ -846,8 +854,8 @@ function convertPartitionForCapo(){
   const oldSecs = JSON.parse(JSON.stringify(s.secs));
   s.secs.forEach(sec => {
     sec.t = (sec.t || '').split('\n').map(l => {
-      return l.split(/(\s+|[-–])/).map(w => {
-        if(!w || !w.trim() || w === '-' || w === '–') return w;
+      return l.split(/(\s+|[-–|])/).map(w => {
+        if(!w || !w.trim() || w === '-' || w === '–' || w === '|') return w;
         if(parseChord(w)){
           return transposeChordStr(w, -capo, parseKey(s.key)?.flat);
         }
@@ -1095,8 +1103,8 @@ function detectKeyFromSong(s){
 
 function convertSectionText(text, targetMode, keyStr='C'){
   return (text || '').split('\n').map(line => {
-    return line.split(/(\s+|[-–])/).map(w => {
-      if(!w || !w.trim() || w === '-' || w === '–') return w;
+    return line.split(/(\s+|[-–|])/).map(w => {
+      if(!w || !w.trim() || w === '-' || w === '–' || w === '|') return w;
       if(targetMode === 'to_roman'){
         if(parseChord(w)){
           return chordToRoman(w, keyStr);
@@ -1643,6 +1651,15 @@ function readToolbarHTML(s){
       </div>
     </div>
 
+    <!-- Mesures -->
+    <div class="tool-group">
+      <span class="tool-label">Mesures :</span>
+      <div class="deg-toggle">
+        <button class="deg-btn ${V.measures!==false?'active':''}" onclick="toggleMeasures(true)" title="Afficher les accords mesure par mesure (barres |)">Par mesure</button>
+        <button class="deg-btn ${V.measures===false?'active':''}" onclick="toggleMeasures(false)" title="Affichage continu">Continu</button>
+      </div>
+    </div>
+
     <!-- Gestion intelligente du Capodastre -->
     ${capo > 0 ? `
     <div class="tool-group">
@@ -1701,7 +1718,7 @@ function chordsHTML(t, semi=0, viewMode='chords', songKey=''){
   const preferFlat = K ? K.flat : false;
   const vm = viewMode || V.viewMode || 'chords';
 
-  return (t || '').split('\n').map(l => {
+  const tokLine = (l) => {
     return l.split(/(\s+)/).map(w => {
       if(!w.trim()) return w;
       if(w === '-' || w === '–') return '<span class="sp">–</span>';
@@ -1747,7 +1764,39 @@ function chordsHTML(t, semi=0, viewMode='chords', songKey=''){
 
       return esc(w);
     }).join('');
-  }).join('\n');
+  };
+
+  // Affichage par mesure : '|' sépare les mesures, '||' = double barre
+  const useM = V.measures !== false;
+  const lines = (t || '').split('\n');
+  const isM = l => useM && l.includes('|');
+  let out = '';
+  lines.forEach((l, i) => {
+    out += isM(l) ? measureLineHTML(l, tokLine) : tokLine(l);
+    if (i < lines.length - 1 && !isM(l) && !isM(lines[i + 1])) out += '\n';
+  });
+  return out;
+}
+
+function measureLineHTML(l, tokLine){
+  const parts = l.split(/(\|+)/), cells = [];
+  for(let i = 0; i < parts.length; i += 2){
+    const txt = parts[i].trim();
+    if(!txt) continue;
+    const before = parts[i - 1] || '', after = parts[i + 1] || '';
+    cells.push(`<span class="mz${before.length > 1 ? ' dl' : ''}${after.length > 1 ? ' dr' : ''}">${tokLine(txt)}</span>`);
+  }
+  return cells.length ? `<span class="mline">${cells.join('')}</span>` : '';
+}
+
+function countMeasures(t){
+  return (t || '').split('\n').filter(l => l.includes('|'))
+    .reduce((n, l) => n + l.split(/\|+/).filter(x => x.trim()).length, 0);
+}
+
+function toggleMeasures(on){
+  V.measures = on;
+  render();
 }
 
 function readHTML(L,s){
@@ -1760,12 +1809,21 @@ function readHTML(L,s){
   return `<header><div class="hr"><button class="ic" onclick="${bk}" title="${V.from==='edit'?'Retour':'Fermer'}">${V.from==='edit'?I('chevLeft',20):I('x',18)}</button><h1>${V.i+1} / ${n}<small>${esc(s.title)}</small></h1><button class="ic" onclick="fz(-2)">A−</button><button class="ic" onclick="fz(2)">A+</button><button class="ic" onclick="go('edit',V.r,'${s.id}')" title="Modifier">${I('edit',18)}</button></div><div class="pg"><i style="width:${(V.i+1)/n*100}%"></i></div></header>
   <div class="read" style="--dx:${V.dx||'0px'}"><h2>${esc(s.title)}</h2><div class="meta">${s.key?`<span class="chip big">Clé ${esc(s.key)}</span>`:''}${capo?`<span class="chip big capo-badge-chip" onclick="openCapoAdvisorModal()" title="Capo case ${capo} · Doigtés en ${getCapoKey(baseKey, capo)}">🎸 Capo ${capo} (${getCapoKey(baseKey, capo)})</span>`:''}${s.band?`<span>${esc(s.band)}</span>`:''}</div>
   ${readToolbarHTML(s)}
-  ${secs.map((x,i)=>`<section class="rs" style="--c:${PAL[i%5]}"><b>${esc(x.n)}</b><pre>${chordsHTML(x.t, V.transpose||0, V.viewMode||'chords', s.key||'')}</pre></section>`).join('')||`<div class="empty"><div class="empty-ico">${I('music',26)}</div>Aucun accord renseigné.<br>Touche pour compléter cette chanson.</div>`}
+  ${secs.map((x,i)=>`<section class="rs" style="--c:${PAL[i%5]}"><b>${esc(x.n)}</b>${(V.measures!==false&&countMeasures(x.t))?`<span class="mcount">${countMeasures(x.t)} mesure${countMeasures(x.t)>1?'s':''}</span>`:''}<pre>${chordsHTML(x.t, V.transpose||0, V.viewMode||'chords', s.key||'')}</pre></section>`).join('')||`<div class="empty"><div class="empty-ico">${I('music',26)}</div>Aucun accord renseigné.<br>Touche pour compléter cette chanson.</div>`}
   ${nx?`<div class="nxt" onclick="nav(1)"><span>Suivante</span><b>${esc(nx.title)}</b>${nx.key?`<span class="chip">${esc(nx.key)}</span>`:''}</div>`:''}</div>
   <div class="bar rb"><button class="ic2" onclick="nav(-1)" ${V.i?'':'disabled'} aria-label="Précédente">${I('chevLeft',22)}</button><button class="${s.done?'dn':''}" onclick="doneR()">${s.done?I('check',16)+' Fait':'Marquer fait'}</button><button class="pri" onclick="nav(1)" ${nx?'':'disabled'}>Suivante ${I('chevRight',18)}</button></div>`;
 }
 function fz(d){FS=Math.max(14,Math.min(44,FS+d));try{localStorage.setItem('accordo-fs',FS)}catch(e){}document.documentElement.style.setProperty('--fs',FS+'px')}
 function doneR(){const L=rep().songs,s=L[V.i];s.done=!s.done;save();if(s.done&&V.i<L.length-1){V.dx='28px';V.i++}render();scrollTo(0,0)}
+function addBar(){
+  const ta=TA;if(!ta||!ta.isConnected)return;
+  const p=ta.selectionStart,v=ta.value,b=v.slice(0,p),rest=v.slice(ta.selectionEnd);
+  const t=b.replace(/\s+$/,'');
+  if(/\|$/.test(t)&&!/\|\|$/.test(t)){const nb=t+'| ';setTA(ta,nb+rest,nb.length);return}
+  if(/\|\|$/.test(t))return;
+  const ins=(b===''||/\n\s*$/.test(b))?'| ':(/\s$/.test(b)?'| ':' | ');
+  setTA(ta,b+ins+rest,p+ins.length);
+}
 function addSep(){
   const ta=TA;if(!ta||!ta.isConnected)return;
   const p=ta.selectionStart,v=ta.value,b=v.slice(0,p);
